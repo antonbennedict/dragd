@@ -98,8 +98,19 @@ The sim outputs the values that drive the signature features: **AFR → exhaust 
 - [x] Mobile WebKit screenshots reviewed and fixed (camera wall, backwards model, lamp colours, smoke blobs, tyre meter)
 - [ ] Your iPhone test: feel, controls, sound, frame rate
 
-### Phase 2: One perfect race (sets the quality bar)
-Real Fortuner 1st gen and Montero Sport (3rd gen for now; 2nd gen when a model turns up) models through the Blender pipeline. Clearcoat paint with flake, night-strip HDRI, ACES/AgX, contact shadow, headlight-only bloom, suspension squat/pitch/idle shake, physics-driven smoke (flipbook, lit, half-res option), full engine/turbo audio, one complete track. **Blocked on you choosing and supplying models.**
+### Phase 2: One perfect race (in progress, waiting for your look check)
+- [x] Config-driven model pipeline (`data/models.json`): material mapping, wheels/lights/glass split, smooth decimation (110k race / 200k garage), Meshopt (race 1.6 MB), QA renders
+- [x] Fortuner 1st gen: clearcoat metallic paint with flake, chrome, rims, rubber, tinted glass, lit lamps
+- [x] Night lighting: procedural floodlit environment (HDRI drop-in supported), key + rim light, ACES
+- [x] Contact shadow, headlight glow (bloom on lights only), headlight pool on the asphalt
+- [x] Background-only motion blur; squat, shift pitch and idle shake from the sim
+- [x] Smoke: instanced flipbook, AFR-driven exhaust, slip-driven tyre smoke, shift puffs, soft ground contact, pole-light tint
+- [x] Sound: synth engine plus gear whine, tyre squeal, wind, nitrous hiss, crowd, cold start, compressor flutter
+- [ ] Montero Sport 3rd gen model: **waiting for your download** (ASSETS.md 3A)
+- [ ] Optional: a real night HDRI at `public/env/night_strip.hdr`
+- [ ] Recorded engine layers (needs your phone recordings)
+- [ ] KTX2 textures (needs KTX-Software `toktx` installed; WebP until then)
+- [ ] Your verdict on iPhone: "looks real" or what still looks fake
 
 ### Phase 3: Garage and tuning
 Orbit/pinch garage, every performance part in JSON, ECU easy + pro mode, 3 saved maps, dyno with before/after overlay, damage warnings and repairs, visual parts (only where the model supports them cleanly), paint/wraps/decals, IndexedDB saves with export/import.
