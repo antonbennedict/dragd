@@ -21,6 +21,8 @@ await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.vis
 await shot('01-boot');
 await page.locator('.boot').click();
 await page.waitForSelector('.menu');
+// FORCE_Q=medium|high pins the quality (headless WebKit is slow and would auto-drop to low).
+if (process.env.FORCE_Q) await page.evaluate((q) => { const r = window.__dd.renderer; r.setQuality(q); r.trackFps = () => {}; }, process.env.FORCE_Q);
 await page.waitForTimeout(1500);
 await shot('02-menu');
 await page.getByRole('button', { name: /Change car/ }).click();
@@ -80,7 +82,8 @@ while (Date.now() - t0 < 30000 && (await phase()) === 'racing') {
   const s = await page.evaluate(() => { const v = window.__dd.race.player.vehicle; return { rpm: v.state.engineRpm, gear: v.state.gear, opt: v.optimalShift[v.state.gear - 1] ?? 99999, shifting: v.state.shiftTimer > 0, x: v.state.x }; });
   if (!s.shifting && s.rpm > s.opt - 80) await page.keyboard.press('KeyE');
   if (n === 7 && s.x > 120) { await shot('07-chase'); console.log('stats', JSON.stringify(await page.evaluate(() => window.__dd.renderer.stats()))); n++; }
-  if (n === 8 && s.x > 380) { await shot('08-finish'); n++; }
+  if (n === 8 && s.x > 260) { await shot('07b-chase-fast'); n++; }
+  if (n === 9 && s.x > 380) { await shot('08-finish'); n++; }
   await page.waitForTimeout(30);
 }
 await page.keyboard.up('KeyW');

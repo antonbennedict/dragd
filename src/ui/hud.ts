@@ -60,8 +60,6 @@ export class Hud {
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
     svg.setAttribute('viewBox', '0 0 110 110');
-    svg.setAttribute('width', '104');
-    svg.setAttribute('height', '104');
     const mk = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>) => {
       const e = document.createElementNS(svgNS, tag);
       for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -74,9 +72,8 @@ export class Hud {
     mk('circle', { ...arcAttrs('#ef4444', '8'), 'stroke-dasharray': `0 ${CIRC * (1 - redFrac)} ${CIRC * redFrac} 999` });
     this.tachFill = mk('circle', { ...arcAttrs('#ffb020', '8'), 'stroke-dasharray': `0 999` });
     this.tachMark = mk('line', { x1: '55', y1: '5', x2: '55', y2: '17', stroke: '#22c55e', 'stroke-width': '3' });
-    this.rpmText = h('div.num', { style: 'position:absolute;top:36px;left:0;right:0;text-align:center;font-size:22px' }, '0');
-    const tachWrap = h('div', { style: 'position:relative;width:104px;height:104px' }, svg as unknown as Node, this.rpmText,
-      h('div.label', { style: 'position:absolute;top:60px;left:0;right:0;text-align:center;font-size:11px' }, 'RPM'));
+    this.rpmText = h('div.num.rpm', {}, '0');
+    const tachWrap = h('div.tach', {}, svg as unknown as Node, this.rpmText, h('div.label', {}, 'RPM'));
 
     this.gearText = h('div.num.gear', {}, '1');
     this.speedText = h('span.num', {}, '0');
@@ -96,7 +93,7 @@ export class Hud {
       tachWrap,
       this.gearText,
       h('div.readout', {}, h('div', {}, this.boostText, h('span.unit', {}, ' BAR')), h('div.bar', {}, this.boostBar),
-        h('div', { style: 'margin-top:6px' }, this.egtText, h('span.unit', {}, ' °C EGT')), h('div.bar', {}, this.egtBar)),
+        h('div.gap', {}, this.egtText, h('span.unit', {}, ' °C EGT')), h('div.bar', {}, this.egtBar)),
     );
 
     // Controls (≥ 56 px targets, thumb zones).
@@ -117,9 +114,9 @@ export class Hud {
     this.tireFill = h('div.fill');
     const zoneLo = Math.max(0, (opts.tireOptC - opts.tireRangeC * 0.35 - 20) / 120);
     const zoneHi = Math.min(1, (opts.tireOptC + opts.tireRangeC * 0.35 - 20) / 120);
-    this.tire = h('div', {}, h('div.tiremeter', { 'aria-label': 'Tyre temperature' }, h('div.zone', { style: `left:${zoneLo * 100}%;right:${(1 - zoneHi) * 100}%` }), this.tireFill),
+    this.tire = h('div.tiremeter-wrap', {}, h('div.tiremeter', { 'aria-label': 'Tyre temperature' }, h('div.zone', { style: `left:${zoneLo * 100}%;right:${(1 - zoneHi) * 100}%` }), this.tireFill),
       h('div.label.tiremeter-label', {}, 'Tyre temp: stop in the green'));
-    this.stageBtn = h('button.btn.primary', { style: 'position:absolute;right:var(--gutter-r);top:calc(64px + var(--safe-t))', onclick: () => opts.onStage() }, 'Stage');
+    this.stageBtn = h('button.btn.primary.stage-btn', { onclick: () => opts.onStage() }, 'Stage');
 
     const quit = h('button.ctl.quit', { 'aria-label': 'Quit race', html: ICON.back, onclick: () => opts.onQuit() });
     this.el = h('div.hud', {},

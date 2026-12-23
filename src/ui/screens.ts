@@ -5,7 +5,7 @@ import { fmt, h, ICON } from './dom';
 
 export function bootScreen(onTap: () => void): { el: HTMLElement; setProgress(p: number, label: string): void; ready(): void } {
   const bar = h('i');
-  const label = h('div.hint', { style: 'text-align:center;margin-top:8px' }, 'Loading');
+  const label = h('div.ltext', {}, 'Loading');
   const tap = h('div.tap', {}, 'TAP TO START');
   tap.style.visibility = 'hidden';
   const el = h('div.boot', { role: 'button', 'aria-label': 'Tap to start' },
@@ -80,23 +80,23 @@ export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandler
         h('div.cstats', {},
           h('span', {}, h('b.num', {}, info.whp.toFixed(0)), ' whp'),
           h('span', {}, h('b.num', {}, info.et?.toFixed(2) ?? '-'), ' s est.'),
-          h('span', {}, h('b.num', {}, best?.quarterS ? best.quarterS.toFixed(2) : '-'), ' s best')),
+          h('span.best', {}, h('b.num', {}, best?.quarterS ? best.quarterS.toFixed(2) : '-'), ' s best')),
         h('button.linkbtn', { onclick: () => handlers.onCars() }, 'Change car'))),
     h('div.side.carbon.slide-r.upnext', {},
       h('div.label', {}, n ? (n.boss ? 'Boss race' : 'Up next') : 'Career complete'),
       n ? h('div', {},
         h('div.rname', {}, n.name),
         h('div.hint', {}, `${n.crew} crew · ${n.car}`),
-        h('div.quote', { style: 'margin-top:6px' }, `“${n.quote}”`)) : h('div.hint', {}, 'You beat every crew. Defend the crown in Quick Race.'),
+        h('div.quote.mt', {}, `“${n.quote}”`)) : h('div.hint', {}, 'You beat every crew. Defend the crown in Quick Race.'),
       n ? h('div.versus', {},
         h('div', {}, h('small', {}, 'Them'), h('b.num', {}, n.their?.toFixed(2) ?? '-')),
         h('div.vs', {}, 'VS'),
         h('div', {}, h('small', {}, 'You'), h('b.num', { class: gap === null ? '' : gap < 0 ? 'better' : 'worse' }, info.et?.toFixed(2) ?? '-'))) : null,
-      n && gap !== null ? h('div.hint', {}, gap < 0
+      n && gap !== null ? h('div.hint.gaphint', {}, gap < 0
         ? `Your car is ${Math.abs(gap).toFixed(2)} s quicker on paper. Drive it clean.`
         : `They are ${gap.toFixed(2)} s quicker on paper. A good light helps; parts help more.`) : null,
       h('div.actions.stack', {},
-        n ? h('button.btn.primary.cut', { onclick: () => handlers.onRaceNext(n.racerId) }, h('span', { html: ICON.play }), `Race · ${money(n.prize)}`) : null,
+        n ? h('button.btn.primary', { onclick: () => handlers.onRaceNext(n.racerId) }, h('span', { html: ICON.play }), `Race · ${money(n.prize)}`) : null,
         n && gap !== null && gap > 0.3 ? h('button.btn', { onclick: () => handlers.onGarage() }, h('span', { html: ICON.wrench }), 'Upgrade first') : null)),
   );
   return el;
@@ -166,7 +166,7 @@ function slipTable(slip: Timeslip, compare?: Timeslip | null): HTMLElement {
     const delta = v !== null && d !== null && d !== undefined ? v - d : null;
     const cls = delta === null || Math.abs(delta) < 1e-4 ? '' : (delta < 0) === lowerBetter ? 'better' : 'worse';
     return h('tr', {}, h('td', {}, label), h('td', {}, h('span.count', { 'data-v': v ?? '', 'data-d': digits }, fmt(v, digits)), unit,
-      delta !== null && Math.abs(delta) >= 1e-4 ? h(`span.${cls}`, { style: 'font-size:13px;margin-left:6px' }, `${delta > 0 ? '+' : ''}${delta.toFixed(digits)}`) : null));
+      delta !== null && Math.abs(delta) >= 1e-4 ? h(`span.delta${cls ? `.${cls}` : ''}`, {}, `${delta > 0 ? '+' : ''}${delta.toFixed(digits)}`) : null));
   };
   return h('table', {},
     row('Reaction', slip.redLight ? null : slip.reactionS, compare?.reactionS),
@@ -194,27 +194,35 @@ function countUp(root: HTMLElement) {
 
 export function slipScreen(v: SlipView): HTMLElement {
   const youRed = v.you.slip.redLight;
+  const total = v.payout.reduce((a, p) => a + p.amount, 0);
+  const why = v.why.length ? h('div.why', { html: v.why.join(' ') }) : null;
+  const payout = h('div.payout', {},
+    v.payout.length ? h('div', {}, h('b', {}, `+${v.money(total)}`), ' ', v.payout.map((p) => `${p.label} ${v.money(p.amount)}`).join(' · ')) : null,
+    ...v.notes.map((n) => h('div.better', {}, n)),
+    ...v.wear.map((w) => h('div.worse', {}, w.after <= 0 ? `${w.name} broke. Repair it in the garage (Repair tab).` : `${w.name} wore to ${Math.round(w.after * 100)}% health: it is running past its limit.`)));
+  const you = h('div', {},
+    h('div.who', {}, `${v.you.name}`, h('span.tag', {}, v.you.car), v.newBest ? h('span.tag.real', {}, 'NEW BEST') : null),
+    youRed ? h('div.redlight', {}, 'RED LIGHT') : null,
+    slipTable(v.you.slip, v.best && !v.newBest ? v.best : null),
+    v.best && !v.newBest ? h('div.hint', {}, 'Small numbers compare with your best run in this car.') : null);
+  // Solo runs: the verdict and the payout take the second column instead of leaving it empty.
+  const second = v.rival
+    ? h('div', {},
+      h('div.who', {}, v.rival.name, h('span.tag', {}, v.rival.car)),
+      v.rival.slip.redLight ? h('div.redlight', {}, 'RED LIGHT') : null,
+      slipTable(v.rival.slip),
+      h('div.label.mt', {}, 'Their build'),
+      h('div.hint', {}, v.rival.build.length ? v.rival.build.join(' · ') : 'Bone stock'),
+      h('div.quote.mt', {}, `“${v.rival.quote}”`))
+    : h('div.solo', {}, why, payout);
   const el = h('div.slip-wrap', {},
     h('div.slip.carbon', { role: 'dialog', 'aria-label': 'Timeslip' },
       h(`h2${v.won === true ? '.win' : v.won === false ? '.lose' : ''}`, {}, v.title),
-      h('div', {},
-        h('div.who', {}, `${v.you.name}`, h('span.tag', {}, v.you.car), v.newBest ? h('span.tag.real', {}, 'NEW BEST') : null),
-        youRed ? h('div', { style: 'color:var(--danger);font-family:var(--data);font-size:22px;font-weight:700' }, 'RED LIGHT') : null,
-        slipTable(v.you.slip, v.best && !v.newBest ? v.best : null),
-        v.best && !v.newBest ? h('div.hint', {}, 'Small numbers compare with your best run in this car.') : null),
-      v.rival ? h('div', {},
-        h('div.who', {}, v.rival.name, h('span.tag', {}, v.rival.car)),
-        v.rival.slip.redLight ? h('div', { style: 'color:var(--danger);font-family:var(--data);font-size:22px;font-weight:700' }, 'RED LIGHT') : null,
-        slipTable(v.rival.slip),
-        h('div.label', { style: 'margin-top:8px' }, 'Their build'),
-        h('div.hint', {}, v.rival.build.length ? v.rival.build.join(' · ') : 'Bone stock'),
-        h('div.quote', { style: 'margin-top:6px' }, `“${v.rival.quote}”`)) : h('div', {}),
-      v.why.length ? h('div.why', { html: v.why.join(' ') }) : null,
+      you,
+      second,
+      v.rival ? why : null,
       h('div.row', {},
-        h('div.payout', {},
-          v.payout.length ? h('div', {}, h('b', {}, `+${v.money(v.payout.reduce((a, p) => a + p.amount, 0))}`), ' ', v.payout.map((p) => `${p.label} ${v.money(p.amount)}`).join(' · ')) : null,
-          ...v.notes.map((n) => h('div.better', {}, n)),
-          ...v.wear.map((w) => h('div.worse', {}, w.after <= 0 ? `${w.name} broke. Repair it in the garage (Service).` : `${w.name} wore to ${Math.round(w.after * 100)}% health: it is running past its limit.`))),
+        v.rival ? payout : h('div.payout'),
         h('button.btn', { onclick: v.onMenu }, 'Menu'),
         h('button.btn', { onclick: v.onGarage }, h('span', { html: ICON.wrench }), 'Garage'),
         h('button.btn.primary', { onclick: v.onAgain }, v.rival ? 'Rematch' : 'Run again')),

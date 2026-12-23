@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setOccluder } from './post';
 import { Batch } from './batch';
 import { BoardFace, rubberTexture } from './textures';
 import { AD_COUNT, adTexture, asphaltMaps, chainLinkTexture, concreteTexture, distanceBoard, finishBanner, towerTexture } from './track-textures';
@@ -137,17 +138,25 @@ export function buildTrack(quality: 'low' | 'medium' | 'high'): Track {
   group.add(far);
   const centre = new THREE.Mesh(jerseyGeometry(END - 25, true), concrete);
   centre.position.set(25, 0, 0);
+  setOccluder(centre);
   group.add(centre);
-  // Camera side: a low curb only, so the low side camera sees the wheels.
-  batch.add(new THREE.BoxGeometry(LEN, 0.22, 0.3), new THREE.MeshStandardMaterial({ color: 0x77766f, roughness: 0.9 }), [START + LEN / 2, 0.11, HALF_W + 0.15]);
+  // Near side: the same barrier, mirrored (the cameras now ride inside the strip).
+  const near = new THREE.Mesh(jerseyGeometry(LEN), concrete);
+  near.position.set(END, 0, HALF_W);
+  near.rotation.y = Math.PI;
+  group.add(near);
   // Reflector stripe along the far barrier top so speed reads at a glance.
   const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffb020 });
-  for (let x = START; x < END; x += 12) batch.add(new THREE.PlaneGeometry(4, 0.06), stripeMat, [x, 0.74, -HALF_W - 0.22], [-0.08, 0, 0]);
+  for (let x = START; x < END; x += 12) {
+    batch.add(new THREE.PlaneGeometry(4, 0.06), stripeMat, [x, 0.74, -HALF_W - 0.22], [-0.08, 0, 0]);
+    batch.add(new THREE.PlaneGeometry(4, 0.06), stripeMat, [x + 6, 0.74, HALF_W + 0.22], [0, Math.PI, 0]);
+  }
   // Advertising boards on the far barrier (fictional brands).
   const adMats = Array.from({ length: AD_COUNT }, (_, i) => new THREE.MeshBasicMaterial({ map: adTexture(i), toneMapped: true }));
   let k = 0;
   for (let x = -40; x < 520; x += 7.5) {
     batch.add(new THREE.PlaneGeometry(6, 0.42), adMats[k++ % AD_COUNT]!, [x, 0.56, -HALF_W - 0.19], [-0.1, 0, 0]);
+    batch.add(new THREE.PlaneGeometry(6, 0.42), adMats[(k + 3) % AD_COUNT]!, [x + 3.5, 0.56, HALF_W + 0.19], [0, Math.PI, 0]);
   }
   // Catch fence on top of the far barrier.
   const link = chainLinkTexture();
@@ -156,9 +165,15 @@ export function buildTrack(quality: 'low' | 'medium' | 'high'): Track {
   const fence = new THREE.Mesh(new THREE.PlaneGeometry(LEN, 3.2), new THREE.MeshBasicMaterial({ map: link, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0x6a6e74 }));
   fence.position.set(START + LEN / 2, 0.81 + 1.6, -HALF_W - 0.33);
   group.add(fence);
+  // Near fence: right next to the camera, so it is kept faint or its mesh reads as coarse diamonds.
+  const fenceNear = new THREE.Mesh(fence.geometry, new THREE.MeshBasicMaterial({ map: link, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, color: 0x6a6e74 }));
+  fenceNear.position.set(fence.position.x, fence.position.y, HALF_W + 0.33);
+  group.add(fenceNear);
   const steel = new THREE.MeshStandardMaterial({ color: 0x5c5f63, roughness: 0.5, metalness: 0.7 });
-  for (let x = START; x <= END; x += 4) batch.add(new THREE.CylinderGeometry(0.03, 0.03, 3.3, 6), steel, [x, 0.81 + 1.65, -HALF_W - 0.33]);
-  batch.add(new THREE.CylinderGeometry(0.025, 0.025, LEN, 6), steel, [START + LEN / 2, 4.0, -HALF_W - 0.33], [0, 0, Math.PI / 2]);
+  for (const zf of [-HALF_W - 0.33, HALF_W + 0.33]) {
+    for (let x = START; x <= END; x += 4) batch.add(new THREE.CylinderGeometry(0.03, 0.03, 3.3, 6), steel, [x, 0.81 + 1.65, zf]);
+    batch.add(new THREE.CylinderGeometry(0.025, 0.025, LEN, 6), steel, [START + LEN / 2, 4.0, zf], [0, 0, Math.PI / 2]);
+  }
 
   // ---- staging beams and timing blocks ----
   const beamBox = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.6 });
@@ -212,7 +227,7 @@ export function buildTrack(quality: 'low' | 'medium' | 'high'): Track {
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const step = quality === 'low' ? 60 : 40;
   for (let x = START + 10; x < END; x += step) {
-    for (const z of [-HALF_W - 3, 24]) {
+    for (const z of [-HALF_W - 3, HALF_W + 3]) {
       batch.add(new THREE.CylinderGeometry(0.12, 0.2, 15, 8), steel, [x, 7.5, z]);
       batch.add(new THREE.BoxGeometry(0.15, 0.15, 2.6), steel, [x, 14.8, z]);
       for (const dz of [-1.1, 1.1]) batch.add(new THREE.BoxGeometry(0.9, 0.3, 0.7), headMat, [x, 14.6, z + dz], [0.25 * Math.sign(-z), 0, 0]);
@@ -233,19 +248,29 @@ export function buildTrack(quality: 'low' | 'medium' | 'high'): Track {
   batch.add(new THREE.BoxGeometry(122, 0.3, 14), standMat, [52, 8.8, -15.5], [0.12, 0, 0]);
   for (let x = -6; x <= 110; x += 12) batch.add(new THREE.CylinderGeometry(0.12, 0.12, 8.4, 6), steel, [x, 4.2, -21.5]);
   const crowdCount = quality === 'low' ? 250 : quality === 'medium' ? 700 : 1100;
-  const person = new THREE.CapsuleGeometry(0.22, 0.6, 1, 5);
+  const person = new THREE.CapsuleGeometry(0.2, 0.42, 2, 6);
   const crowd = new THREE.InstancedMesh(person, new THREE.MeshStandardMaterial({ roughness: 0.9 }), crowdCount);
   const m = new THREE.Matrix4();
   const col = new THREE.Color();
   const palette = [0x2d3a4a, 0x5b2a2a, 0x3d3d3d, 0xb08a3a, 0x1f4d3a, 0x6a6a72, 0x8a3a1a, 0xdddddd, 0x111111, 0xc9c2b0];
+  // Shirts are capsules; heads are separate spheres in skin tones so the stands read as people, not pegs.
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ roughness: 0.8 }), crowdCount);
+  const skins = [0x8d5a3b, 0xa86f4c, 0xc68c64, 0x6b4430, 0xe0b08a];
   const cr = rngLocal(23);
   for (let i = 0; i < crowdCount; i++) {
     const row = Math.floor(cr() * 8);
-    m.makeTranslation(-6 + cr() * 116, 1.05 + row * 0.55, -10.6 - row * 1.4);
+    const x = -6 + cr() * 116;
+    const y = 0.95 + row * 0.55 + (cr() - 0.5) * 0.12;
+    const z = -10.6 - row * 1.4;
+    m.makeTranslation(x, y, z);
     crowd.setMatrixAt(i, m);
     crowd.setColorAt(i, col.setHex(palette[i % palette.length]!).multiplyScalar(0.55 + cr() * 0.5));
+    m.makeTranslation(x, y + 0.5, z);
+    heads.setMatrixAt(i, m);
+    heads.setColorAt(i, col.setHex(skins[Math.floor(cr() * skins.length)]!));
   }
-  group.add(crowd);
+  crowd.scale.set(1, 1, 1);
+  group.add(crowd, heads);
 
   // ---- pits: a row of team canopies and trailers behind the near side ----
   const canopyMats = [0xb3141b, 0x1f4fbf, 0xffb020, 0xe9eaec].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));

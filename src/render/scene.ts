@@ -14,7 +14,7 @@ export interface RenderStats {
   quality: Quality;
 }
 
-const PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.5, high: 2 };
+const PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.75, high: 2.5 };
 
 /**
  * Renderer, night environment and camera. WebGL2 by default; WebGPU stays behind a settings flag
@@ -33,6 +33,8 @@ export class SceneRenderer {
   private readonly blur = new BackgroundBlur();
   /** Background blur length in screen pixels; set each frame from car speed. */
   blurPx = 0;
+  /** Where the background streaks come from (screen UV); the far end of the strip. */
+  readonly blurCenter = new THREE.Vector2(0.5, 0.5);
   envSource: 'procedural' | 'hdri' = 'procedural';
   stage: 'track' | 'garage' = 'track';
   private studioTarget: THREE.WebGLRenderTarget | null = null;
@@ -44,8 +46,10 @@ export class SceneRenderer {
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance', alpha: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    // Neutral (Khronos PBR) tone mapping: keeps paint colours true and highlights clean, where ACES
+    // shifted silver toward beige and flattened the contrast on the body.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
     this.applyQuality();
     this.scene.add(this.trackLights);
     this.buildGarage();
@@ -244,7 +248,7 @@ export class SceneRenderer {
 
   render(now: number) {
     if (this.contextLost) return;
-    this.blur.render(this.renderer, this.scene, this.camera, this.quality === 'low' ? 0 : this.blurPx);
+    this.blur.render(this.renderer, this.scene, this.camera, this.quality === 'low' ? 0 : this.blurPx, this.blurCenter);
     this.trackFps(now);
   }
 
@@ -285,6 +289,8 @@ export class CameraDirector {
   mode: 'menu' | 'burnout' | 'stage' | 'launch' | 'chase' | 'finish' = 'menu';
   private pos = new THREE.Vector3(0, 1.4, 12);
   private look = new THREE.Vector3();
+  private rel = new THREE.Vector3();
+  private aimRel = new THREE.Vector3();
   private modeT = 0;
   private menuAngle = 0;
 
@@ -306,39 +312,55 @@ export class CameraDirector {
       case 'menu': {
         this.menuAngle += dt * 0.12;
         const r = 8.5 * portraitish;
-        p.set(target.x + Math.cos(this.menuAngle) * r, 1.6, target.z + Math.sin(this.menuAngle) * r);
+        // An ellipse that stays between the centre barrier and the near wall.
+        const oz = Math.min(5.6, Math.max(0.7, target.z + Math.sin(this.menuAngle) * 3.2));
+        p.set(target.x + Math.cos(this.menuAngle) * r, 1.5, oz);
         l.set(target.x, 0.9, target.z);
         break;
       }
       case 'burnout':
-        p.set(target.x - 6.5, 1.1, target.z + 6.2 * portraitish);
-        l.set(target.x - 0.5, 0.8, target.z);
+        // Front three-quarter: the smoke rolls away behind the car instead of over the lens.
+        p.set(target.x + 7.2, 1.35, target.z + 2.9);
+        l.set(target.x - 1.2, 0.75, target.z - 0.5);
         break;
       case 'stage':
-        p.set(target.x + 1.5, 1.25, target.z + 8.5 * portraitish);
-        l.set(target.x - 0.3, 0.9, target.z - 1.2);
+        // Front three-quarter, with the tree and the beams in view while you creep in.
+        p.set(target.x + 6.8, 1.3, target.z + 2.9);
+        l.set(target.x - 0.6, 0.8, target.z - 0.8);
         break;
       case 'launch':
-        // Low, close, just behind the rear wheel: the squat and the smoke sell the launch.
-        p.set(target.x - 3.6, 0.55, target.z + 3.2);
-        l.set(target.x + 0.5, 0.8, target.z);
+        // Low, just behind and outside the rear wheel: the squat and the smoke sell the launch.
+        p.set(target.x - 4.8, 0.75, target.z + 2.9);
+        l.set(target.x + 1.4, 0.8, target.z - 0.3);
         break;
       case 'chase': {
+        // Three-quarter rear chase, inside the strip (outside it the barriers and fence get in the way).
+        // Framed relative to the car, so the camera never lags or jitters at speed.
         const k = Math.min(1, target.v / 45);
-        const dist = (9 + 7 * k) * portraitish;
-        // Lead the car a little so the screen shows where it is going, and keep the rival in frame.
-        const lead = 1.2 + 4 * k + (rivalX !== null ? Math.max(-3, Math.min(3, (rivalX - target.x) * 0.25)) : 0);
-        p.set(target.x + lead - 2.2, 1.15 + 0.5 * k, target.z + dist);
-        l.set(target.x + lead, 0.85, target.z - 2.2);
-        break;
+        const lead = rivalX !== null ? Math.max(-2, Math.min(4, (rivalX - target.x) * 0.3)) : 0;
+        const rel = new THREE.Vector3(-7.2 - 2.4 * k, 2.05 + 0.3 * k, 2.9);
+        const aim = new THREE.Vector3(4 + 6 * k + lead, -0.25, -0.9 - (rivalX !== null ? 0.6 : 0));
+        if (this.modeT <= dt) {
+          this.rel.copy(this.pos).sub(new THREE.Vector3(target.x, 0, target.z));
+          this.aimRel.copy(this.look).sub(new THREE.Vector3(target.x, 0, target.z));
+        }
+        const kk = 1 - Math.exp(-dt * 2.5);
+        this.rel.lerp(rel, kk);
+        this.aimRel.lerp(aim, kk);
+        this.pos.set(target.x + this.rel.x, this.rel.y, target.z + this.rel.z);
+        this.look.set(target.x + this.aimRel.x, this.aimRel.y, target.z + this.aimRel.z);
+        this.camera.position.copy(this.pos);
+        this.camera.lookAt(this.look);
+        return;
       }
       case 'finish':
-        p.set(410, 1.4, 9.5);
-        l.set(Math.min(target.x, 430), 0.9, 0);
+        // Trackside at the stripe, just inside the curb: both cars cross in front of it.
+        p.set(414, 1.2, 5.6);
+        l.set(Math.min(target.x, 432), 0.85, 0);
         break;
     }
     const snap = this.modeT < dt * 1.5 && (this.mode === 'launch' || this.mode === 'finish');
-    const k = snap ? 1 : 1 - Math.exp(-dt * (this.mode === 'chase' ? 9 : 4));
+    const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     this.pos.lerp(p, k);
     this.look.lerp(l, k);
     this.camera.position.copy(this.pos);

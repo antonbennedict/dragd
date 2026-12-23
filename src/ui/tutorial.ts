@@ -23,7 +23,7 @@ export function tutorialOverlay(onDone: () => void): HTMLElement {
       h('div.tutbody', {}, h('div.tuticon', { html: s.icon }), h('div', {}, h('h2', {}, s.title), h('p', {}, s.text))),
       h('div.tutfoot', {},
         h('div.dots', { 'aria-hidden': 'true' }, ...STEPS.map((_, k) => h(`i${k === i ? '.on' : ''}`))),
-        h('div', { style: 'display:flex;gap:8px' },
+        h('div.btns', {},
           i > 0 ? h('button.btn', { onclick: () => { i--; render(); } }, 'Back') : null,
           h('button.btn.primary', { onclick: () => { if (i < STEPS.length - 1) { i++; render(); } else finish(); } }, i < STEPS.length - 1 ? 'Next' : "Let's race"))),
     );

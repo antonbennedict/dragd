@@ -19,7 +19,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'ecu', name: 'ECU' },
   { id: 'dyno', name: 'Dyno' },
   { id: 'look', name: 'Look' },
-  { id: 'service', name: 'Service' },
+  { id: 'service', name: 'Repair' },
 ];
 
 type LookSection = 'paint' | 'twoTone' | 'wrap' | 'decals' | 'wheels' | 'stance' | 'glass' | 'exhaust';
@@ -221,7 +221,7 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
       body.push(h('div.list', {}, ...PARTS.ecu.stages.map((s, i) => {
         const miss = missingRequirements(g.cs.build, s.requires);
         const owned = i <= g.cs.ecuStage;
-        return h('button.card.level', {
+        return h('button.card', {
           'aria-pressed': String(i === m.stage),
           onclick: () => { say(g.setStage(mapIdx, i)); render(); },
         },
@@ -425,8 +425,8 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
     statbar.replaceChildren(
       h('div', {}, h('b.num', {}, s.whp.toFixed(0)), h('span', {}, 'whp')),
       h('div', {}, h('b.num', {}, s.wNm.toFixed(0)), h('span', {}, 'Nm')),
-      h('div', {}, h('b.num', {}, s.kg.toFixed(0)), h('span', {}, 'kg')),
-      h('div', {}, h('b.num', {}, s.et?.toFixed(2) ?? '-'), h('span', {}, 'est. 1/4')),
+      h('div.kg', {}, h('b.num', {}, s.kg.toFixed(0)), h('span', {}, 'kg')),
+      h('div.et', {}, h('b.num', {}, s.et?.toFixed(2) ?? '-'), h('span', {}, 'est. 1/4')),
       rev);
   }
 

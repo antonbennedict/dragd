@@ -734,11 +734,13 @@ export class Game {
     this.director.update(dt, { x: px, z: LANE_Z.player, v: player.v }, rx);
     // Floodlight reflections slide over the paint as the car runs down the strip.
     this.renderer.scene.environmentRotation.y = -px * 0.012;
-    // Background motion blur follows how fast the camera is panning.
-    const camX = this.renderer.camera.position.x;
-    const pan = Math.abs(camX - this.lastCamX) / Math.max(1e-3, dt);
-    this.lastCamX = camX;
-    this.renderer.blurPx = this.director.mode === 'chase' ? Math.min(34, pan * 0.75) : 0;
+    // Background motion blur: radial streaks from the far end of the strip, scaled by how fast the camera travels.
+    const cam = this.renderer.camera;
+    const travel = Math.abs(cam.position.x - this.lastCamX) / Math.max(1e-3, dt);
+    this.lastCamX = cam.position.x;
+    const vp = new THREE.Vector3(cam.position.x + 300, 0.8, LANE_Z.player - 1).project(cam);
+    this.renderer.blurCenter.set(Math.min(1, Math.max(0, vp.x * 0.5 + 0.5)), Math.min(1, Math.max(0, vp.y * 0.5 + 0.5)));
+    this.renderer.blurPx = this.director.mode === 'chase' ? Math.min(28, Math.max(0, travel - 6) * 0.55) : 0;
   }
 
   private updateDev() {

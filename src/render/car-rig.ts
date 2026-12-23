@@ -105,26 +105,35 @@ const BLUR_TEX = (() => {
     const c = document.createElement('canvas');
     c.width = c.height = 256;
     const g = c.getContext('2d')!;
-    // A spinning rim smeared into rings: hub, blurred spokes, bright lip.
+    // A spinning rim as the eye sees it: the spokes smeared into a translucent disc, a darker hub,
+    // a bright lip. Mostly see-through, so the real rim and the brake behind still read through it.
     const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    grd.addColorStop(0, 'rgba(90,90,92,1)');
-    grd.addColorStop(0.22, 'rgba(120,120,124,1)');
-    grd.addColorStop(0.3, 'rgba(200,200,204,0.92)');
-    grd.addColorStop(0.62, 'rgba(170,170,176,0.85)');
-    grd.addColorStop(0.8, 'rgba(225,225,230,0.95)');
-    grd.addColorStop(0.95, 'rgba(240,240,244,1)');
-    grd.addColorStop(1, 'rgba(240,240,244,0)');
+    grd.addColorStop(0, 'rgba(70,70,74,0.95)');
+    grd.addColorStop(0.18, 'rgba(110,110,116,0.9)');
+    grd.addColorStop(0.24, 'rgba(60,60,64,0.55)');
+    grd.addColorStop(0.5, 'rgba(190,190,196,0.42)');
+    grd.addColorStop(0.78, 'rgba(160,160,166,0.48)');
+    grd.addColorStop(0.88, 'rgba(235,235,240,0.85)');
+    grd.addColorStop(0.95, 'rgba(120,120,126,0.7)');
+    grd.addColorStop(1, 'rgba(40,40,44,0)');
     g.fillStyle = grd;
     g.beginPath();
     g.arc(128, 128, 128, 0, Math.PI * 2);
     g.fill();
-    g.strokeStyle = 'rgba(60,60,64,0.25)';
-    for (const r of [40, 62, 84, 101]) {
-      g.lineWidth = 2;
+    // Fine concentric banding: machining marks and spoke edges at speed.
+    for (let r = 34; r < 110; r += 3) {
+      g.strokeStyle = `rgba(255,255,255,${0.04 + 0.05 * Math.random()})`;
+      g.lineWidth = 1;
       g.beginPath();
       g.arc(128, 128, r, 0, Math.PI * 2);
       g.stroke();
     }
+    // Lug nuts blur into a ring around the hub.
+    g.strokeStyle = 'rgba(200,200,206,0.5)';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(128, 128, 30, 0, Math.PI * 2);
+    g.stroke();
     t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -202,7 +211,7 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
   if (fit.hood) uniforms.uHood.value.set(0, ...fit.hood);
   // Per-wheel extras: rim motion blur, sidewall lettering (turn with the wheel), brake caliper (does not).
   const rimR = wr * 0.6;
-  const blurMat = new THREE.MeshStandardMaterial({ map: BLUR_TEX(), transparent: true, opacity: 0, depthWrite: false, metalness: 0.35, roughness: 0.45 });
+  const blurMat = new THREE.MeshStandardMaterial({ map: BLUR_TEX(), transparent: true, opacity: 0, depthWrite: false, metalness: 0.6, roughness: 0.35 });
   const radialTex = sidewallTexture('KAPIT DR RADIAL', rimR * 1.12, wr * 0.95);
   const slickTex = sidewallTexture('KAPIT SLICK', rimR * 1.12, wr * 0.95);
   const ringMat = new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, depthWrite: false, color: 0xcfcfcf });
@@ -279,8 +288,8 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
       for (const [i, d] of decos.entries()) {
         const front = i < 2;
         const om = Math.abs(front ? (driveFront ? speedDriven : speedFree) : (driveRear ? speedDriven : speedFree));
-        const k = Math.min(1, Math.max(0, (om - 9) / 18));
-        blurMat.opacity = Math.max(i === 0 ? 0 : blurMat.opacity, k * 0.92);
+        const k = Math.min(1, Math.max(0, (om - 8) / 22));
+        blurMat.opacity = Math.max(i === 0 ? 0 : blurMat.opacity, k * 0.85);
         d.blur.visible = k > 0.01;
         d.spin.rotation.copy(d.wheel.rotation);
         d.still.rotation.x = d.wheel.rotation.x;
