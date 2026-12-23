@@ -6,6 +6,7 @@ export function writePrecache(dist = 'dist') {
   const files = [];
   const walk = (d) => {
     for (const f of readdirSync(d)) {
+      if (f === '.git') continue;
       const p = join(d, f);
       if (statSync(p).isDirectory()) walk(p);
       else files.push(relative(dist, p).split(sep).join('/'));
