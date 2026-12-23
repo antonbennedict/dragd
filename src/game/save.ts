@@ -23,7 +23,7 @@ export interface CarSave {
 
 export interface SaveData {
   version: 3;
-  settings: { shiftMode: ShiftMode; quality: Quality; devOverlay: boolean; carId: string; webgpu: boolean; freeParts: boolean };
+  settings: { shiftMode: ShiftMode; quality: Quality; devOverlay: boolean; carId: string; webgpu: boolean; freeParts: boolean; tutorialDone: boolean };
   best: Record<string, Timeslip>;
   runs: number;
   lastExportAt: number;
@@ -41,7 +41,7 @@ const KEY = 'save';
 export function defaultSave(): SaveData {
   return {
     version: 3,
-    settings: { shiftMode: 'manual', quality: 'medium', devOverlay: false, carId: CAREER.starterCar, webgpu: false, freeParts: false },
+    settings: { shiftMode: 'manual', quality: 'medium', devOverlay: false, carId: CAREER.starterCar, webgpu: false, freeParts: false, tutorialDone: false },
     best: {},
     runs: 0,
     lastExportAt: Date.now(),

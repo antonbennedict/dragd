@@ -44,6 +44,8 @@ export class Hud {
   private readonly nosBar: HTMLElement | null;
   private gradeTimer = 0;
   private maxRpm: number;
+  private readonly leds: HTMLElement[] = [];
+  private blink = 0;
 
   constructor(private readonly opts: HudOptions, controls: Controls) {
     this.maxRpm = Math.ceil((opts.redline + 400) / 500) * 500;
@@ -82,7 +84,14 @@ export class Hud {
     this.boostBar = h('i');
     this.egtText = h('span.num', {}, '200');
     this.egtBar = h('i');
-    const cluster = h('div.cluster.carbon', {},
+    // Shift light: fills green → amber → red toward the best shift point, all flash at it.
+    const shiftLight = h('div.shiftlight', { 'aria-hidden': 'true' }, ...Array.from({ length: 10 }, (_, i) => {
+      const led = h(`i.${i < 4 ? 'g' : i < 7 ? 'a' : 'r'}`);
+      this.leds.push(led);
+      return led;
+    }));
+    const cluster = h('div.cluster', {},
+      opts.manual ? shiftLight : null,
       h('div.readout', {}, this.speedText, h('span.unit', {}, 'KM/H')),
       tachWrap,
       this.gearText,
@@ -91,10 +100,10 @@ export class Hud {
     );
 
     // Controls (≥ 56 px targets, thumb zones).
-    const brake = h('button.ctl.big.brake', { 'aria-label': 'Brake' }, 'Brake');
+    const brake = h('button.ctl.big.brake', { 'aria-label': 'Brake', html: `${ICON.pedal}<span>Brake</span>` });
     const down = h('button.ctl.mid', { 'aria-label': 'Shift down', html: `${ICON.down}` });
     const up = h('button.ctl.mid', { 'aria-label': 'Shift up', html: `${ICON.up}` });
-    const gas = h('button.ctl.big.gas', { 'aria-label': 'Gas' }, 'Gas');
+    const gas = h('button.ctl.big.gas', { 'aria-label': 'Gas', html: `${ICON.pedal}<span>Gas</span>` });
     const nos = h('button.ctl.mid', { 'aria-label': 'Nitrous', disabled: !opts.hasNitrous, html: `${ICON.bottle}<span class="sub">${opts.hasNitrous ? 'NOS' : 'NO KIT'}</span>` });
     this.nosBar = opts.hasNitrous ? h('i', { style: 'width:100%' }) : null;
     controls.bindHold(gas, (v) => (controls.gas = v));
@@ -169,6 +178,13 @@ export class Hud {
     } else this.tachMark.style.display = 'none';
     this.rpmText.textContent = String(Math.round(s.engineRpm / 10) * 10);
     this.gearText.textContent = s.shiftTimer > 0 ? '·' : String(s.gear);
+    if (this.leds.length) {
+      const target = opt ?? this.opts.redline;
+      const lit = Math.max(0, Math.min(10, Math.floor(((s.engineRpm - (target - 1400)) / 1400) * 10)));
+      this.blink = (this.blink + dt) % 0.16;
+      const flash = s.engineRpm >= target - 60;
+      this.leds.forEach((l, i) => l.classList.toggle('on', flash ? this.blink < 0.08 : i < lit));
+    }
     this.speedText.textContent = String(Math.round(s.v * 3.6));
     this.boostText.textContent = Math.max(0, s.boostBar).toFixed(1);
     this.boostBar.style.width = `${Math.min(100, (s.boostBar / 3) * 100)}%`;

@@ -119,7 +119,7 @@ export class Smoke {
         uAmbient: { value: new THREE.Color(0.16, 0.17, 0.2) },
         uWarm: { value: new THREE.Color(1.0, 0.78, 0.5) },
         uPoleStep: { value: 40 },
-        uPoleStart: { value: -50 },
+        uPoleStart: { value: -70 },
       },
       vertexShader: `
         attribute vec3 iPos; attribute float iSize; attribute float iAlpha; attribute float iShade; attribute float iFrame; attribute float iRot;

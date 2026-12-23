@@ -53,7 +53,15 @@
         "exhaustSide",
         "exhaustStack",
         "fmic",
-        "cage"
+        "cage",
+        "carbonHood",
+        "n2o",
+        "wmTank",
+        "radials",
+        "slicks",
+        "forged",
+        "tips",
+        "calipers"
       ]
     }
   }

@@ -1,7 +1,7 @@
 import type { CarSpec } from '../sim/types';
 import type { Timeslip } from '../sim/timing';
 import type { Quality, SaveData, ShiftMode } from '../game/save';
-import { fmt, h } from './dom';
+import { fmt, h, ICON } from './dom';
 
 export function bootScreen(onTap: () => void): { el: HTMLElement; setProgress(p: number, label: string): void; ready(): void } {
   const bar = h('i');
@@ -28,6 +28,7 @@ export function bootScreen(onTap: () => void): { el: HTMLElement; setProgress(p:
 
 export interface MenuHandlers {
   onCareer(): void;
+  onRaceNext(racerId: string): void;
   onQuick(): void;
   onTest(): void;
   onDaily(): void;
@@ -36,6 +37,7 @@ export interface MenuHandlers {
   onSettings(patch: Partial<SaveData['settings']>): void;
   onExport(): void;
   onImport(file: File): void;
+  onTutorial(): void;
 }
 
 export interface MenuInfo {
@@ -44,56 +46,99 @@ export interface MenuInfo {
   whp: number;
   et: number | null;
   daily: { text: string; reward: number; done: boolean };
-  /** Next thing to do in the career, in one line. */
-  next: string;
+  /** The next career race, or null when the career is complete. */
+  next: { racerId: string; name: string; crew: string; car: string; quote: string; their: number | null; prize: number; boss: boolean } | null;
 }
 
-/** Main menu: your car and the modes on the left, settings on the right, the car in the middle. */
+const tile = (icon: string, title: string, sub: string, onclick: () => void, cls = '') =>
+  h(`button.tile${cls}`, { onclick }, h('span.ti', { html: icon }), h('span.tt', {}, h('b', {}, title), h('small', {}, sub)));
+
+/** Main menu: modes on the left, the next race on the right, your car in the middle. */
 export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandlers): HTMLElement {
   const s = save.settings;
   const best = save.best[info.car.id];
+  const n = info.next;
+  const gap = n && n.their !== null && info.et !== null ? info.et - n.their : null;
+  const el = h('div.menu.home', {},
+    h('div.side.carbon.slide-l', {},
+      h('div.brandrow', {}, h('div.brand', { html: 'DRAG <span>DIESEL</span>' }), h('div.chip.cash.num', { 'aria-label': 'Cash' }, s.freeParts ? 'FREE' : money(save.cash))),
+      h('div.tiles', {},
+        tile(ICON.flag, 'Career', n ? `${n.crew} crew` : 'Champion', () => handlers.onCareer(), '.primary.wide'),
+        tile(ICON.wrench, 'Garage', 'Tune and paint', () => handlers.onGarage()),
+        tile(ICON.car, 'Cars', 'Buy, switch', () => handlers.onCars()),
+        tile(ICON.bolt, 'Quick race', 'Any rival', () => handlers.onQuick()),
+        tile(ICON.timer, 'Test and Tune', 'Solo runs', () => handlers.onTest()),
+      ),
+      h('button.card.daily', { onclick: () => handlers.onDaily(), disabled: info.daily.done },
+        h('span.t', {}, h('span.ic', { html: ICON.calendar }), 'Daily challenge', info.daily.done ? h('span.tag.real', {}, 'DONE') : h('span.tag.hot', {}, money(info.daily.reward))),
+        h('span.s', {}, info.daily.done ? 'Done for today. A new one comes tomorrow.' : info.daily.text)),
+    ),
+    h('div.hero', {},
+      h('button.icon-btn.settings', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers) }),
+      h('div.caption', {},
+        h('div.cname', {}, info.car.name, h(`span.tag${info.real ? '.real' : ''}`, {}, info.real ? 'MODEL' : 'PLACEHOLDER')),
+        h('div.cstats', {},
+          h('span', {}, h('b.num', {}, info.whp.toFixed(0)), ' whp'),
+          h('span', {}, h('b.num', {}, info.et?.toFixed(2) ?? '-'), ' s est.'),
+          h('span', {}, h('b.num', {}, best?.quarterS ? best.quarterS.toFixed(2) : '-'), ' s best')),
+        h('button.linkbtn', { onclick: () => handlers.onCars() }, 'Change car'))),
+    h('div.side.carbon.slide-r.upnext', {},
+      h('div.label', {}, n ? (n.boss ? 'Boss race' : 'Up next') : 'Career complete'),
+      n ? h('div', {},
+        h('div.rname', {}, n.name),
+        h('div.hint', {}, `${n.crew} crew · ${n.car}`),
+        h('div.quote', { style: 'margin-top:6px' }, `“${n.quote}”`)) : h('div.hint', {}, 'You beat every crew. Defend the crown in Quick Race.'),
+      n ? h('div.versus', {},
+        h('div', {}, h('small', {}, 'Them'), h('b.num', {}, n.their?.toFixed(2) ?? '-')),
+        h('div.vs', {}, 'VS'),
+        h('div', {}, h('small', {}, 'You'), h('b.num', { class: gap === null ? '' : gap < 0 ? 'better' : 'worse' }, info.et?.toFixed(2) ?? '-'))) : null,
+      n && gap !== null ? h('div.hint', {}, gap < 0
+        ? `Your car is ${Math.abs(gap).toFixed(2)} s quicker on paper. Drive it clean.`
+        : `They are ${gap.toFixed(2)} s quicker on paper. A good light helps; parts help more.`) : null,
+      h('div.actions.stack', {},
+        n ? h('button.btn.primary.cut', { onclick: () => handlers.onRaceNext(n.racerId) }, h('span', { html: ICON.play }), `Race · ${money(n.prize)}`) : null,
+        n && gap !== null && gap > 0.3 ? h('button.btn', { onclick: () => handlers.onGarage() }, h('span', { html: ICON.wrench }), 'Upgrade first') : null)),
+  );
+  return el;
+}
+
+/** Settings sheet: a modal over the menu (Escape or the close button dismiss it). */
+function openSettings(save: SaveData, handlers: MenuHandlers) {
+  const s = save.settings;
   const seg = <T extends string>(values: T[], current: T, onPick: (v: T) => void, labels?: string[]) => {
-    const wrap = h(values.length === 2 ? 'div.seg.two' : 'div.seg');
+    const wrap = h(values.length === 2 ? 'div.seg.two' : 'div.seg', { role: 'radiogroup' });
     const draw = (cur: T) => wrap.replaceChildren(...values.map((v, i) => h('button', {
-      'aria-pressed': String(v === cur), onclick: () => { onPick(v); draw(v); },
+      role: 'radio', 'aria-checked': String(v === cur), 'aria-pressed': String(v === cur), onclick: () => { onPick(v); draw(v); },
     }, labels?.[i] ?? v)));
     draw(current);
     return wrap;
   };
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' }) as HTMLInputElement;
-  fileInput.addEventListener('change', () => fileInput.files?.[0] && handlers.onImport(fileInput.files[0]));
-
-  return h('div.menu', {},
-    h('div.side.carbon', {},
-      h('div.brand', { html: 'DRAG <span>DIESEL</span>' }),
-      h('div.cash.num', {}, s.freeParts ? 'Free parts (testing)' : money(save.cash)),
-      h('button.card.carcard', { onclick: () => handlers.onCars(), 'aria-label': `Your car: ${info.car.name}. Change car` },
-        h('span.t', {}, info.car.name, h(`span.tag${info.real ? '.real' : ''}`, {}, info.real ? 'MODEL' : 'PLACEHOLDER')),
-        h('span.s', {}, `${info.whp.toFixed(0)} whp · est. ${info.et?.toFixed(2) ?? '-'} s · best ${best?.quarterS ? best.quarterS.toFixed(3) : '-'}`),
-        h('span.s.link', {}, 'Change car')),
-      h('div.modes', {},
-        h('button.btn.primary', { onclick: () => handlers.onCareer() }, 'Career'),
-        h('div.hint', {}, info.next),
-        h('div.seg', {},
-          h('button', { onclick: () => handlers.onGarage() }, 'Garage'),
-          h('button', { onclick: () => handlers.onQuick() }, 'Quick race'),
-          h('button', { onclick: () => handlers.onTest() }, 'Test and Tune')),
-        h('button.card.daily', { onclick: () => handlers.onDaily(), disabled: info.daily.done },
-          h('span.t', {}, 'Daily challenge', info.daily.done ? h('span.tag.real', {}, 'DONE') : h('span.tag.hot', {}, money(info.daily.reward))),
-          h('span.s', {}, info.daily.done ? 'Done for today. A new one comes tomorrow.' : info.daily.text)))),
-    h('div', {}),
-    h('div.side.carbon', {},
-      h('div.label', {}, 'Shifting'), seg<ShiftMode>(['manual', 'auto'], s.shiftMode, (v) => handlers.onSettings({ shiftMode: v })),
-      h('div.label', {}, 'Quality'), seg<Quality>(['low', 'medium', 'high'], s.quality, (v) => handlers.onSettings({ quality: v })),
-      h('div.label', {}, 'Parts'), seg(['normal', 'free'], s.freeParts ? 'free' : 'normal', (v) => handlers.onSettings({ freeParts: v === 'free' }), ['Cost cash', 'Free (testing)']),
-      h('div.label', {}, 'Dev overlay'), seg(['off', 'on'], s.devOverlay ? 'on' : 'off', (v) => handlers.onSettings({ devOverlay: v === 'on' })),
-      h('div.label', {}, 'Save file'),
-      h('div.seg.two', {},
-        h('button', { onclick: () => handlers.onExport() }, 'Export'),
-        h('button', { onclick: () => fileInput.click() }, 'Import')),
-      fileInput,
-      save.runs > 0 && Date.now() - save.lastExportAt > 7 * 864e5 ? h('div.hint', {}, 'It has been a week since your last save export. Export it now and keep the file somewhere safe.') : null),
+  fileInput.addEventListener('change', () => { if (fileInput.files?.[0]) { close(); handlers.onImport(fileInput.files[0]); } });
+  const row = (label: string, hint: string, control: HTMLElement) => h('div.srow2', {}, h('div', {}, h('div.slabel', {}, label), h('div.hint', {}, hint)), control);
+  const closeBtn = h('button.icon-btn', { 'aria-label': 'Close settings', html: ICON.close, onclick: () => close() });
+  const sheet = h('div.sheet.carbon', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' },
+    h('div.sheethead', {}, h('h2', {}, 'Settings'), closeBtn),
+    row('Shifting', 'Manual: you shift on the green mark. Auto: the gearbox does it.', seg<ShiftMode>(['manual', 'auto'], s.shiftMode, (v) => handlers.onSettings({ shiftMode: v }))),
+    row('Graphics', 'Lower it if the frame rate drops. It also lowers itself after 3 slow seconds.', seg<Quality>(['low', 'medium', 'high'], s.quality, (v) => handlers.onSettings({ quality: v }))),
+    row('Parts', 'Free is for testing builds: nothing costs cash.', seg(['normal', 'free'], s.freeParts ? 'free' : 'normal', (v) => handlers.onSettings({ freeParts: v === 'free' }), ['Cost cash', 'Free'])),
+    row('Dev overlay', 'Frame rate, draw calls, triangles, memory.', seg(['off', 'on'], s.devOverlay ? 'on' : 'off', (v) => handlers.onSettings({ devOverlay: v === 'on' }))),
+    row('Race tutorial', 'Shows the four steps before your next race.', h('button.btn', { onclick: () => { handlers.onTutorial(); close(); } }, 'Show again')),
+    row('Save file', 'Home Screen apps keep their own storage. Export now and then.', h('div.seg.two', {},
+      h('button', { onclick: () => handlers.onExport() }, 'Export'),
+      h('button', { onclick: () => fileInput.click() }, 'Import'))),
+    fileInput,
+    save.runs > 0 && Date.now() - save.lastExportAt > 7 * 864e5 ? h('div.warnlist', {}, 'It has been a week since your last save export.') : null,
   );
+  const scrim = h('div.scrim', { onclick: (e: Event) => { if (e.target === scrim) close(); } }, sheet);
+  const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  function close() {
+    window.removeEventListener('keydown', key);
+    scrim.remove();
+  }
+  window.addEventListener('keydown', key);
+  document.getElementById('ui')!.append(scrim);
+  (sheet.querySelector('button[role=radio]') as HTMLElement | null)?.focus();
 }
 
 const money = (n: number) => `₱${Math.round(n).toLocaleString('en-US')}`;
@@ -113,13 +158,14 @@ export interface SlipView {
   money(n: number): string;
   onAgain(): void;
   onMenu(): void;
+  onGarage(): void;
 }
 
 function slipTable(slip: Timeslip, compare?: Timeslip | null): HTMLElement {
   const row = (label: string, v: number | null, d: number | null | undefined, digits = 3, unit = '', lowerBetter = true) => {
     const delta = v !== null && d !== null && d !== undefined ? v - d : null;
     const cls = delta === null || Math.abs(delta) < 1e-4 ? '' : (delta < 0) === lowerBetter ? 'better' : 'worse';
-    return h('tr', {}, h('td', {}, label), h('td', {}, `${fmt(v, digits)}${unit}`,
+    return h('tr', {}, h('td', {}, label), h('td', {}, h('span.count', { 'data-v': v ?? '', 'data-d': digits }, fmt(v, digits)), unit,
       delta !== null && Math.abs(delta) >= 1e-4 ? h(`span.${cls}`, { style: 'font-size:13px;margin-left:6px' }, `${delta > 0 ? '+' : ''}${delta.toFixed(digits)}`) : null));
   };
   return h('table', {},
@@ -132,9 +178,23 @@ function slipTable(slip: Timeslip, compare?: Timeslip | null): HTMLElement {
   );
 }
 
+/** Timeslip numbers count up from zero (instant with reduced motion). */
+function countUp(root: HTMLElement) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const els = [...root.querySelectorAll<HTMLElement>('.count')].filter((e) => e.dataset.v);
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const k = Math.min(1, (now - t0) / 700);
+    const e = 1 - Math.pow(1 - k, 3);
+    for (const el of els) el.textContent = (Number(el.dataset.v) * e).toFixed(Number(el.dataset.d));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 export function slipScreen(v: SlipView): HTMLElement {
   const youRed = v.you.slip.redLight;
-  return h('div.slip-wrap', {},
+  const el = h('div.slip-wrap', {},
     h('div.slip.carbon', { role: 'dialog', 'aria-label': 'Timeslip' },
       h(`h2${v.won === true ? '.win' : v.won === false ? '.lose' : ''}`, {}, v.title),
       h('div', {},
@@ -156,7 +216,10 @@ export function slipScreen(v: SlipView): HTMLElement {
           ...v.notes.map((n) => h('div.better', {}, n)),
           ...v.wear.map((w) => h('div.worse', {}, w.after <= 0 ? `${w.name} broke. Repair it in the garage (Service).` : `${w.name} wore to ${Math.round(w.after * 100)}% health: it is running past its limit.`))),
         h('button.btn', { onclick: v.onMenu }, 'Menu'),
+        h('button.btn', { onclick: v.onGarage }, h('span', { html: ICON.wrench }), 'Garage'),
         h('button.btn.primary', { onclick: v.onAgain }, v.rival ? 'Rematch' : 'Run again')),
     ),
   );
+  countUp(el);
+  return el;
 }

@@ -456,7 +456,8 @@
           },
           "sound": {
             "pipe": 0.35
-          }
+          },
+          "visual": "tip3"
         },
         {
           "name": "4-inch straight pipe",
@@ -468,7 +469,8 @@
           },
           "sound": {
             "pipe": 0.85
-          }
+          },
+          "visual": "tip4"
         }
       ]
     },
@@ -688,7 +690,8 @@
           "desc": "Cools the charge and the exhaust.",
           "set": {
             "waterMeth": true
-          }
+          },
+          "visual": "wmTank"
         }
       ]
     },
@@ -709,7 +712,8 @@
           "set": {
             "nitrousKw": 35,
             "nitrousBottleKg": 2.2
-          }
+          },
+          "visual": "n2o"
         },
         {
           "name": "60 kW kit, 10 lb bottle",
@@ -718,7 +722,8 @@
           "set": {
             "nitrousKw": 60,
             "nitrousBottleKg": 4.5
-          }
+          },
+          "visual": "n2o"
         },
         {
           "name": "90 kW kit",
@@ -727,7 +732,8 @@
           "set": {
             "nitrousKw": 90,
             "nitrousBottleKg": 4.5
-          }
+          },
+          "visual": "n2o"
         },
         {
           "name": "130 kW kit, 15 lb bottle",
@@ -736,7 +742,8 @@
           "set": {
             "nitrousKw": 130,
             "nitrousBottleKg": 6.8
-          }
+          },
+          "visual": "n2oTwin"
         },
         {
           "name": "Two-stage 175 kW kit",
@@ -746,7 +753,8 @@
           "set": {
             "nitrousKw": 175,
             "nitrousBottleKg": 6.8
-          }
+          },
+          "visual": "n2oTwin"
         }
       ]
     },
@@ -1007,7 +1015,8 @@
           "desc": "Soft compound. Need heat from a burnout.",
           "set": {
             "tireType": "drag_radial"
-          }
+          },
+          "visual": "radials"
         },
         {
           "name": "Slicks",
@@ -1015,7 +1024,8 @@
           "desc": "Most grip of all, narrow heat window.",
           "set": {
             "tireType": "slick"
-          }
+          },
+          "visual": "slicks"
         }
       ]
     },
@@ -1030,12 +1040,13 @@
           "price": 0
         },
         {
-          "name": "Lightweight drag brakes",
+          "name": "Lightweight drag brakes (red calipers)",
           "price": 30000,
           "massKg": -9,
           "mul": {
             "wheelInertiaScale": 0.97
-          }
+          },
+          "visual": "calipers"
         }
       ]
     },
@@ -1099,9 +1110,10 @@
           "price": 0
         },
         {
-          "name": "Fiberglass hood",
+          "name": "Carbon-skin fiberglass hood",
           "price": 22000,
-          "massKg": -14
+          "massKg": -14,
+          "visual": "carbonHood"
         }
       ]
     },
@@ -1122,7 +1134,8 @@
           "desc": "Less to spin up as well as less to carry.",
           "mul": {
             "wheelInertiaScale": 0.85
-          }
+          },
+          "visual": "forged"
         }
       ]
     },

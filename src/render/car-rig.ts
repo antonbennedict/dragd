@@ -21,6 +21,8 @@ export interface CarVisual {
   updateLights(camera: THREE.Camera, brake: boolean, strength?: number): void;
   /** Garage: no headlight pool on the floor. */
   setGarage(on: boolean): void;
+  /** Wheel speeds (rad/s) this frame: drives the rim motion blur. */
+  setWheelSpeed(driven: number, free: number): void;
   /** Paint, wraps, decals, wheels, tint, lights, stance, exhaust exit, visible parts. */
   applyLivery(l: Livery, visuals: Set<string>): void;
   /** Add-on visuals this model can show cleanly (from data/models.json). */
@@ -89,7 +91,83 @@ interface Fitment {
   glass: THREE.MeshPhysicalMaterial[];
   headLenses: THREE.MeshPhysicalMaterial[];
   exits: Partial<Record<'rear' | 'side' | 'stack', { tip: THREE.Vector3; dir: THREE.Vector3; mesh?: THREE.Object3D }>>;
-  addons: Partial<Record<'fmic' | 'cage', THREE.Object3D>>;
+  addons: Partial<Record<Addon, THREE.Object3D>>;
+  /** Hood area for the carbon hood: rear edge x, lowest y, half width (model space). */
+  hood?: [number, number, number];
+}
+
+type Addon = 'fmic' | 'cage' | 'n2o' | 'n2oTwin' | 'wmTank' | 'tip3' | 'tip4';
+
+const BLUR_TEX = (() => {
+  let t: THREE.CanvasTexture | null = null;
+  return () => {
+    if (t) return t;
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    // A spinning rim smeared into rings: hub, blurred spokes, bright lip.
+    const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grd.addColorStop(0, 'rgba(90,90,92,1)');
+    grd.addColorStop(0.22, 'rgba(120,120,124,1)');
+    grd.addColorStop(0.3, 'rgba(200,200,204,0.92)');
+    grd.addColorStop(0.62, 'rgba(170,170,176,0.85)');
+    grd.addColorStop(0.8, 'rgba(225,225,230,0.95)');
+    grd.addColorStop(0.95, 'rgba(240,240,244,1)');
+    grd.addColorStop(1, 'rgba(240,240,244,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(128, 128, 128, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(60,60,64,0.25)';
+    for (const r of [40, 62, 84, 101]) {
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(128, 128, r, 0, Math.PI * 2);
+      g.stroke();
+    }
+    t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+})();
+
+/** Sidewall lettering (fictional brand), laid out on a ring that matches RingGeometry's planar UVs. */
+function sidewallTexture(text: string, inner: number, outer: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const rad = ((inner + outer) / 2 / outer) * 256;
+  g.fillStyle = '#f2f2f2';
+  g.font = `700 ${Math.round(((outer - inner) / outer) * 256 * 0.55)}px "Barlow Condensed", system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const start of [0, Math.PI]) {
+    const span = 1.5;
+    [...text].forEach((ch, i) => {
+      const a = start + span / 2 - (i / Math.max(1, text.length - 1)) * span;
+      g.save();
+      g.translate(256 + Math.cos(a) * rad, 256 - Math.sin(a) * rad);
+      g.rotate(-a + Math.PI / 2);
+      g.fillText(ch, 0, 0);
+      g.restore();
+    });
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+interface WheelDeco {
+  wheel: THREE.Object3D;
+  spin: THREE.Group;
+  still: THREE.Group;
+  blur: THREE.Mesh;
+  ring: THREE.Mesh;
+  caliper: THREE.Mesh;
+  side: number;
+  halfW: number;
+  baseScaleZ: number;
+  rear: boolean;
 }
 
 interface RigParts {
@@ -119,6 +197,50 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
   let decal: THREE.CanvasTexture | null = null;
   let rideY = 0;
   let camber = 0;
+  let speedDriven = 0;
+  let speedFree = 0;
+  if (fit.hood) uniforms.uHood.value.set(0, ...fit.hood);
+  // Per-wheel extras: rim motion blur, sidewall lettering (turn with the wheel), brake caliper (does not).
+  const rimR = wr * 0.6;
+  const blurMat = new THREE.MeshStandardMaterial({ map: BLUR_TEX(), transparent: true, opacity: 0, depthWrite: false, metalness: 0.35, roughness: 0.45 });
+  const radialTex = sidewallTexture('KAPIT DR RADIAL', rimR * 1.12, wr * 0.95);
+  const slickTex = sidewallTexture('KAPIT SLICK', rimR * 1.12, wr * 0.95);
+  const ringMat = new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, depthWrite: false, color: 0xcfcfcf });
+  const caliperMat = new THREE.MeshStandardMaterial({ color: 0xc41d1d, roughness: 0.35, metalness: 0.2 });
+  const decos: WheelDeco[] = placeholder ? [] : wheels.map((w, i) => {
+    const size = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3());
+    const side = Math.sign(w.position.z) || 1;
+    const spin = new THREE.Group();
+    const still = new THREE.Group();
+    spin.position.copy(w.position);
+    still.position.copy(w.position);
+    root.add(spin, still);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(rimR * 1.12, wr * 0.95, 48), ringMat);
+    ring.rotation.y = side > 0 ? 0 : Math.PI;
+    ring.visible = false;
+    spin.add(ring);
+    const blur = new THREE.Mesh(new THREE.CircleGeometry(rimR * 1.04, 40), blurMat);
+    blur.rotation.y = side > 0 ? 0 : Math.PI;
+    still.add(blur);
+    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.05), caliperMat);
+    const a = i < 2 ? 0.75 : Math.PI - 0.75;
+    caliper.position.set(Math.cos(a) * rimR * 0.62, Math.sin(a) * rimR * 0.62, 0);
+    caliper.rotation.z = a - Math.PI / 2;
+    caliper.visible = false;
+    still.add(caliper);
+    return { wheel: w, spin, still, blur, ring, caliper, side, halfW: size.z / 2, baseScaleZ: w.scale.z, rear: i >= 2 };
+  });
+  const placeDecos = (widthRear: number) => {
+    for (const d of decos) {
+      const f = d.rear ? widthRear : 1;
+      d.wheel.scale.z = d.baseScaleZ * f;
+      const hw = d.halfW * f;
+      d.ring.position.z = d.side * (hw + 0.003);
+      d.blur.position.z = d.side * (hw - 0.012);
+      d.caliper.position.z = d.side * (hw - 0.08);
+    }
+  };
+  placeDecos(1);
   const exhaustTip = new THREE.Vector3();
   const exhaustDir = new THREE.Vector3(-1, 0, 0);
   const tmp = new THREE.Matrix4();
@@ -138,6 +260,10 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
       const beam = root.getObjectByName('beam');
       if (beam) beam.visible = !on;
     },
+    setWheelSpeed(driven, free) {
+      speedDriven = driven;
+      speedFree = free;
+    },
     update(x, z, wDriven, wFree, pitch, shake) {
       root.position.set(x, 0, z);
       chassis.position.set(rearAxleX, rideY + shake, 0);
@@ -149,6 +275,16 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
         // Negative camber: tops of the tyres lean in toward the body.
         w.rotation.x = -Math.sign(w.position.z) * camber;
       });
+      // Above ~10 rad/s the eye sees a blurred rim, not spokes: fade in the blur disc.
+      for (const [i, d] of decos.entries()) {
+        const front = i < 2;
+        const om = Math.abs(front ? (driveFront ? speedDriven : speedFree) : (driveRear ? speedDriven : speedFree));
+        const k = Math.min(1, Math.max(0, (om - 9) / 18));
+        blurMat.opacity = Math.max(i === 0 ? 0 : blurMat.opacity, k * 0.92);
+        d.blur.visible = k > 0.01;
+        d.spin.rotation.copy(d.wheel.rotation);
+        d.still.rotation.x = d.wheel.rotation.x;
+      }
       // Decals and wraps are drawn in body space, so they follow the body exactly this frame.
       inner.updateWorldMatrix(true, false);
       uniforms.uCarInv.value.copy(tmp.copy(inner.matrixWorld).invert());
@@ -167,7 +303,28 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
         decal = decalTexture(l, decal ?? undefined);
         uniforms.uDecal.value = decal;
       }
-      if (s.has('rimColor')) for (const m of fit.rims) m.color.set(l.rimColor);
+      // Forged wheels: satin finish, gunmetal unless a rim colour was chosen.
+      const forged = s.has('forged') && visuals.has('forged');
+      const rimHex = forged && l.rimColor === '#c9cdd2' ? '#3d4046' : l.rimColor;
+      for (const m of fit.rims) {
+        if (s.has('rimColor') || forged) m.color.set(rimHex);
+        m.roughness = forged ? 0.42 : 0.26;
+      }
+      blurMat.color.set(s.has('rimColor') || forged ? rimHex : '#c9cdd2');
+      // Tyres: drag radials and slicks are wider at the back and carry sidewall lettering.
+      const slicks = s.has('slicks') && visuals.has('slicks');
+      const radials = s.has('radials') && visuals.has('radials');
+      placeDecos(slicks ? 1.18 : radials ? 1.1 : 1);
+      ringMat.map = slicks ? slickTex : radialTex;
+      for (const d of decos) {
+        d.ring.visible = d.rear ? slicks || radials : radials;
+        d.caliper.visible = s.has('calipers') && visuals.has('calipers');
+      }
+      uniforms.uHood.value.x = s.has('carbonHood') && visuals.has('carbonHood') ? 1 : 0;
+      const show = (k: Addon, on: boolean) => { if (fit.addons[k]) fit.addons[k]!.visible = on; };
+      show('n2o', s.has('n2o') && (visuals.has('n2o') || visuals.has('n2oTwin')));
+      show('n2oTwin', s.has('n2o') && visuals.has('n2oTwin'));
+      show('wmTank', s.has('wmTank') && visuals.has('wmTank'));
       if (s.has('tint')) {
         const op = TINT_OPACITY[Math.max(0, Math.min(3, l.tint))]!;
         for (const m of fit.glass) m.opacity = op;
@@ -182,6 +339,8 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
       const want = l.exhaustExit === 'side' && s.has('exhaustSide') ? 'side' : l.exhaustExit === 'stack' && s.has('exhaustStack') ? 'stack' : 'rear';
       for (const [k, e] of Object.entries(fit.exits)) if (e?.mesh) e.mesh.visible = k === want;
       const exit = fit.exits[want] ?? fit.exits.rear!;
+      show('tip3', want === 'rear' && s.has('tips') && visuals.has('tip3'));
+      show('tip4', want === 'rear' && s.has('tips') && visuals.has('tip4'));
       exhaustTip.copy(exit.tip);
       exhaustDir.copy(exit.dir);
       if (fit.addons.fmic) fit.addons.fmic.visible = s.has('fmic') && visuals.has('fmic');
@@ -195,6 +354,8 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
         (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => x.dispose());
       });
       decal?.dispose();
+      radialTex.dispose();
+      slickTex.dispose();
     },
   };
   return vis;
@@ -255,6 +416,47 @@ export function buildBlockout(lengthM: number, wheelRadius: number, wheelbase: n
   return makeRig({ root, chassis, inner, wheels, rearAxleX, frontTyreX: wheelbase / 2 + wheelRadius, size, fit, supports: new Set(['paint', 'rimColor']) }, true, driveFront, driveRear, lamps);
 }
 
+/** Where the model's own exhaust pipe ends: the rearmost point of geometry using the 'exhaust' material. */
+function exhaustFromGeometry(root: THREE.Object3D): THREE.Vector3 | null {
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const pos = mesh.geometry.getAttribute('position');
+    const idx = mesh.geometry.index;
+    const groups = mesh.geometry.groups.length ? mesh.geometry.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
+    for (const g of groups) {
+      if (!mats[g.materialIndex ?? 0]?.name.startsWith('exhaust')) continue;
+      for (let i = g.start; i < g.start + g.count; i++) {
+        v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+        box.expandByPoint(v);
+      }
+    }
+  });
+  if (box.isEmpty()) return null;
+  // Only the last 12 cm of pipe matter: that is where the gas leaves.
+  const end = new THREE.Box3();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const pos = mesh.geometry.getAttribute('position');
+    const idx = mesh.geometry.index;
+    const groups = mesh.geometry.groups.length ? mesh.geometry.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
+    for (const g of groups) {
+      if (!mats[g.materialIndex ?? 0]?.name.startsWith('exhaust')) continue;
+      for (let i = g.start; i < g.start + g.count; i++) {
+        v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+        if (v.x < box.min.x + 0.12) end.expandByPoint(v);
+      }
+    }
+  });
+  const c = end.getCenter(new THREE.Vector3());
+  return new THREE.Vector3(box.min.x, c.y, c.z);
+}
+
 /** First hit of a ray against the car body (glass and lamps ignored). */
 function castBody(meshes: THREE.Mesh[], from: THREE.Vector3, dir: THREE.Vector3): THREE.Intersection | null {
   const rc = new THREE.Raycaster(from, dir.clone().normalize(), 0, 20);
@@ -272,7 +474,7 @@ const matName = (hit: THREE.Intersection) => {
  * Side exit, hood stack, front-mount intercooler and roll cage, placed by ray casts against this model so they
  * sit on its real surfaces. Only shown where data/models.json lists them as checked for the model.
  */
-function buildFitment(inner: THREE.Group, solid: THREE.Mesh[], wheels: THREE.Object3D[], glassNode: THREE.Object3D | undefined, size: THREE.Vector3, rearTip: THREE.Vector3): Fitment['exits'] & { addons: Fitment['addons'] } {
+function buildFitment(inner: THREE.Group, solid: THREE.Mesh[], wheels: THREE.Object3D[], glassNode: THREE.Object3D | undefined, size: THREE.Vector3, rearTip: THREE.Vector3): Fitment['exits'] & { addons: Fitment['addons']; hood?: Fitment['hood'] } {
   const exits: Fitment['exits'] = { rear: { tip: rearTip, dir: new THREE.Vector3(-1, 0, 0) } };
   const addons: Fitment['addons'] = {};
   const chrome = CHROME();
@@ -350,11 +552,56 @@ function buildFitment(inner: THREE.Group, solid: THREE.Mesh[], wheels: THREE.Obj
     addons.fmic = core;
   }
 
+  // Exhaust tips on the stock rear exit: 3-inch for the cat-back, 4-inch for the straight pipe.
+  for (const [k, r] of [['tip3', 0.042], ['tip4', 0.056]] as const) {
+    const t = new THREE.Group();
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.2, 24, 1, true), chrome);
+    pipe.rotation.z = Math.PI / 2;
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(r, 0.005, 8, 24), chrome);
+    lip.rotation.y = Math.PI / 2;
+    lip.position.x = -0.1;
+    const dark = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 20), new THREE.MeshBasicMaterial({ color: 0x050505 }));
+    dark.rotation.y = -Math.PI / 2;
+    dark.position.x = -0.06;
+    t.add(pipe, lip, dark);
+    t.position.set(rearTip.x + 0.02, rearTip.y, rearTip.z);
+    t.visible = false;
+    inner.add(t);
+    addons[k] = t;
+  }
+
   // Roll cage inside the cabin, from the glasshouse bounds: main hoop, halo, door bars, rear stays.
   if (glassNode) {
     const gb = new THREE.Box3().setFromObject(glassNode);
     const lo = toInner(gb.min);
     const hi = toInner(gb.max);
+    // Cargo area: nitrous bottle(s) and the water/methanol tank, seen through the rear glass.
+    // Find the cargo floor by casting down from just under the roof, behind the second row.
+    const cargoX = -size.x / 2 + 0.6;
+    const floorHit = castBody(solid, new THREE.Vector3(cargoX, hi.y - 0.25, 0.2), new THREE.Vector3(0, -1, 0));
+    const floorY = floorHit ? toInner(floorHit.point).y : wr * 2.2;
+    const bottleMat = new THREE.MeshStandardMaterial({ color: 0x1f56c8, roughness: 0.3, metalness: 0.3 });
+    const bottle = (z: number) => {
+      const b = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.56, 20), bottleMat);
+      body.position.y = 0.28;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), bottleMat);
+      cap.position.y = 0.56;
+      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.08, 10), chrome);
+      valve.position.y = 0.67;
+      b.add(body, cap, valve);
+      b.position.set(cargoX, floorY, z);
+      b.visible = false;
+      inner.add(b);
+      return b;
+    };
+    addons.n2o = bottle(0.42);
+    addons.n2oTwin = bottle(0.2);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.48, 20), new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: 0.5 }));
+    tank.position.set(cargoX, floorY + 0.24, -0.25);
+    tank.visible = false;
+    inner.add(tank);
+    addons.wmTank = tank;
     const tube = new THREE.MeshStandardMaterial({ color: 0x2b2d31, metalness: 0.6, roughness: 0.4 });
     const cage = new THREE.Group();
     const bar = (a: THREE.Vector3, b: THREE.Vector3) => {
@@ -384,7 +631,13 @@ function buildFitment(inner: THREE.Group, solid: THREE.Mesh[], wheels: THREE.Obj
     inner.add(cage);
     addons.cage = cage;
   }
-  return Object.assign(exits, { addons });
+  // Hood: from the windscreen base forward, above the fender line.
+  let hood: Fitment['hood'];
+  if (glassNode) {
+    const gb = new THREE.Box3().setFromObject(glassNode);
+    hood = [toInner(gb.max).x - 0.05, wr * 2.25, 0.74];
+  }
+  return Object.assign(exits, { addons, hood });
 }
 
 /** Load a cleaned car GLB (model contract: named wheels, body etc., +X forward, metres). */
@@ -459,11 +712,12 @@ export async function loadCarModel(url: string, driveFront: boolean, driveRear: 
   const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
   const lamps = addExtras(root, inner, size, lampPoints('lights_f', true), lampPoints('lights_r', false));
   const tipNode = byName.get('exhaust_tip');
-  const rearTip = tipNode ? tipNode.position.clone() : new THREE.Vector3(-size.x / 2 + 0.05, 0.4, 0.6);
+  const rearTip = tipNode ? tipNode.position.clone() : exhaustFromGeometry(root) ?? new THREE.Vector3(-size.x / 2 + 0.05, 0.4, 0.6);
   const placed = buildFitment(inner, solid, wheels, byName.get('glass'), size, rearTip);
-  const { addons, ...exits } = placed;
+  const { addons, hood, ...exits } = placed;
   fit.exits = exits;
   fit.addons = addons;
+  fit.hood = hood;
   const fl = found[0]!.position;
   const wheelR = new THREE.Box3().setFromObject(found[0]!).getSize(new THREE.Vector3()).y / 2;
   const vis = makeRig({ root, chassis, inner, wheels, rearAxleX, frontTyreX: fl.x + wheelR, size, fit, supports: new Set(supports) }, false, driveFront, driveRear, lamps);

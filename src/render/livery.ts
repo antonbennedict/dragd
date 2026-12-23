@@ -121,6 +121,8 @@ export function liveryUniforms() {
     uDecal: { value: null as THREE.Texture | null },
     uDecalOn: { value: 0 },
     uDecalRect: { value: new THREE.Vector4(-0.9, 0.95, 0.52, 1.08) },
+    /** on, rear edge x, lowest y, half width */
+    uHood: { value: new THREE.Vector4(0, 0.9, 0.9, 0.74) },
   };
 }
 export type LiveryUniforms = ReturnType<typeof liveryUniforms>;
@@ -151,7 +153,9 @@ export function patchPaint(mat: THREE.MeshPhysicalMaterial, u: LiveryUniforms) {
         varying vec3 vCarNrm;
         uniform vec3 uLower; uniform float uTwoTone; uniform float uSplitY;
         uniform float uWrap; uniform vec3 uWrapColor; uniform vec4 uBounds;
-        uniform sampler2D uDecal; uniform float uDecalOn; uniform vec4 uDecalRect;`)
+        uniform sampler2D uDecal; uniform float uDecalOn; uniform vec4 uDecalRect;
+        uniform vec4 uHood;
+        float gHood = 0.0;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec3 base = diffuseColor.rgb;
@@ -196,8 +200,23 @@ export function patchPaint(mat: THREE.MeshPhysicalMaterial, u: LiveryUniforms) {
               base = mix(base, d.rgb, d.a);
             }
           }
+          // Carbon hood: 2x2 twill weave, ~1 cm tows, under the clearcoat.
+          if (uHood.x > 0.5 && p.x > uHood.y && p.y > uHood.z && abs(p.z) < uHood.w && n.y > 0.35) {
+            vec2 q = vec2(p.x + p.z, p.x - p.z) * 70.0;
+            vec2 cell = floor(q);
+            vec2 f = fract(q);
+            float twill = mod(cell.x + floor(cell.y * 0.5), 2.0);
+            float tow = twill > 0.5 ? f.x : f.y;
+            float sheen = 0.5 + 0.5 * sin(tow * 3.14159);
+            base = mix(vec3(0.012), vec3(0.05, 0.05, 0.055), sheen);
+            gHood = 1.0;
+          }
           diffuseColor.rgb = base;
-        }`);
+        }`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        if (gHood > 0.5) metalnessFactor = 0.15;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        if (gHood > 0.5) roughnessFactor = 0.3;`);
   };
   mat.customProgramCacheKey = () => 'livery-paint';
 }

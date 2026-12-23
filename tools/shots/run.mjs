@@ -29,14 +29,20 @@ await shot('02b-cars');
 await page.getByRole('button', { name: 'Back to menu' }).click();
 await page.waitForSelector('.menu');
 if (process.env.SOLO) {
-  await page.getByRole('button', { name: 'Test and Tune', exact: true }).click();
+  await page.getByRole('button', { name: /^Test and Tune/ }).click();
 } else {
-  await page.getByRole('button', { name: 'Career', exact: true }).click();
+  await page.getByRole('button', { name: /^Career/ }).click();
   await page.waitForTimeout(500);
   await shot('02c-career');
   await page.getByRole('button', { name: /^Race / }).click();
 }
 await page.waitForSelector('.hud');
+// First race shows the tutorial: capture it, then skip.
+if (await page.locator('.tut').count()) {
+  await page.waitForTimeout(400);
+  await shot('02d-tutorial');
+  await page.getByRole('button', { name: 'Skip' }).click();
+}
 await page.waitForTimeout(500);
 // Burnout: brake + gas (line lock).
 await page.keyboard.down('KeyS');
@@ -73,7 +79,7 @@ let n = 7;
 while (Date.now() - t0 < 30000 && (await phase()) === 'racing') {
   const s = await page.evaluate(() => { const v = window.__dd.race.player.vehicle; return { rpm: v.state.engineRpm, gear: v.state.gear, opt: v.optimalShift[v.state.gear - 1] ?? 99999, shifting: v.state.shiftTimer > 0, x: v.state.x }; });
   if (!s.shifting && s.rpm > s.opt - 80) await page.keyboard.press('KeyE');
-  if (n === 7 && s.x > 120) { await shot('07-chase'); n++; }
+  if (n === 7 && s.x > 120) { await shot('07-chase'); console.log('stats', JSON.stringify(await page.evaluate(() => window.__dd.renderer.stats()))); n++; }
   if (n === 8 && s.x > 380) { await shot('08-finish'); n++; }
   await page.waitForTimeout(30);
 }

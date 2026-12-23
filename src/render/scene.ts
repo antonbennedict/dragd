@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import type { Quality } from '../game/save';
 import { BackgroundBlur } from './post';
+import { buildGarageScene } from './garage-scene';
 
 export interface RenderStats {
   fps: number;
@@ -143,30 +144,16 @@ export class SceneRenderer {
   /** Studio for the garage: dark floor, curved wall, big softboxes overhead. */
   private buildGarage() {
     const g = this.garage;
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.32, metalness: 0.1 }));
-    floor.rotation.x = -Math.PI / 2;
-    g.add(floor);
-    // Turntable ring under the car.
-    const ring = new THREE.Mesh(new THREE.RingGeometry(3.05, 3.12, 96), new THREE.MeshBasicMaterial({ color: 0x3a3426 }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.004;
-    g.add(ring);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 9, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x101013, roughness: 0.9, side: THREE.BackSide }));
-    wall.position.y = 4.5;
-    g.add(wall);
-    const boxMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.92).multiplyScalar(1.6) });
-    for (const x of [-2.2, 2.2]) {
-      const sb = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.2), boxMat);
-      sb.rotation.x = Math.PI / 2;
-      sb.position.set(x, 5.2, 0);
-      g.add(sb);
-    }
-    const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x17161a, 0.5);
-    const key = new THREE.DirectionalLight(0xfff3e4, 1.6);
-    key.position.set(2, 9, 4);
-    const fill = new THREE.DirectionalLight(0xc8d6ff, 0.55);
-    fill.position.set(-6, 3, -5);
-    for (const l of [hemi, key, fill]) {
+    g.add(buildGarageScene(this.quality));
+    // Shop lighting: tubes overhead (soft key from above), cool fill, warm bounce off the block walls.
+    const hemi = new THREE.HemisphereLight(0xeef2ff, 0x3a3630, 0.75);
+    const key = new THREE.DirectionalLight(0xfff6ea, 1.5);
+    key.position.set(1, 9, 2);
+    const fill = new THREE.DirectionalLight(0xc8d6ff, 0.45);
+    fill.position.set(-6, 3, 6);
+    const rim = new THREE.DirectionalLight(0xffe2c0, 0.5);
+    rim.position.set(6, 3, -7);
+    for (const l of [hemi, key, fill, rim]) {
       l.layers.enableAll();
       g.add(l);
     }
@@ -183,12 +170,26 @@ export class SceneRenderer {
       m.lookAt(0, 0.8, 0);
       env.add(m);
     };
-    // Two long softboxes overhead (clean roof and hood lines), a strip each side, a dim one at the front.
-    panel(9, 2.4, 6, [-2.5, 9, 0]);
-    panel(9, 2.4, 6, [2.5, 9, 0]);
-    panel(12, 1.2, 3, [0, 3.5, 12]);
-    panel(12, 1.2, 2.2, [0, 3.5, -12]);
-    panel(4, 2, 1.2, [12, 1.5, 0]);
+    // The shop as the paint sees it: rows of fluorescent tubes overhead, light block walls, the roll-up door.
+    const tube = (x: number, z: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.12), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.98, 0.94).multiplyScalar(9) }));
+      m.position.set(x, 5.1, z);
+      env.add(m);
+    };
+    for (const x of [-6, -2, 2, 6]) for (const z of [-5, -1, 3, 7]) { tube(x, z - 0.08); tube(x, z + 0.08); }
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0x4a4946, side: THREE.DoubleSide });
+    const lowWall = new THREE.MeshBasicMaterial({ color: 0x15161a, side: THREE.DoubleSide });
+    for (const [w, pos, ry] of [[22, [0, 0, -8], 0], [22, [0, 0, 11], 0], [19, [-11, 0, 1.5], Math.PI / 2], [19, [11, 0, 1.5], Math.PI / 2]] as const) {
+      const up = new THREE.Mesh(new THREE.PlaneGeometry(w, 3.6), wallMat);
+      up.position.set(pos[0], 3.8, pos[2]);
+      up.rotation.y = ry;
+      env.add(up);
+      const lo = new THREE.Mesh(new THREE.PlaneGeometry(w, 2), lowWall);
+      lo.position.set(pos[0], 1, pos[2]);
+      lo.rotation.y = ry;
+      env.add(lo);
+    }
+    panel(5, 4, 0.8, [-10.9, 2.1, 2.2]);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: 0x141416 }));
     floor.rotation.x = -Math.PI / 2;
     env.add(floor);
@@ -220,7 +221,7 @@ export class SceneRenderer {
     } else {
       if (this.envTarget) this.scene.environment = this.envTarget.texture;
       this.scene.background = new THREE.Color(0x05060a);
-      this.scene.fog = new THREE.Fog(0x07080c, 140, 700);
+      this.scene.fog = new THREE.Fog(0x15141a, 160, 760);
     }
   }
 

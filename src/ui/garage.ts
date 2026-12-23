@@ -12,6 +12,8 @@ import { drawDyno } from './dyno-chart';
 import { h, ICON } from './dom';
 
 type Tab = 'parts' | 'ecu' | 'dyno' | 'look' | 'service';
+/** Which model capability (data/models.json 'supports') shows each visual part. */
+const VISUAL_SUPPORT: Record<string, string> = { lower30: 'ride', coilovers: 'ride', n2oTwin: 'n2o', tip3: 'tips', tip4: 'tips' };
 const TABS: { id: Tab; name: string }[] = [
   { id: 'parts', name: 'Parts' },
   { id: 'ecu', name: 'ECU' },
@@ -54,6 +56,7 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
   let after: DynoResult | null = null;
   let before: DynoResult | null = g.lastPull;
   let proTimer = 0;
+  const supports = g.visual.supports;
 
   const left = h('div.side.carbon.gleft');
   const right = h('div.side.carbon.gright');
@@ -180,7 +183,7 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
       h('div.list', {}, ...c.levels.map((lv, i) => h('button.card.level', {
         'aria-pressed': String(i === pickLevel), onclick: () => { pickLevel = i; render(); },
       },
-      h('span.t', {}, lv.name),
+      h('span.t', {}, lv.name, lv.visual && supports.has(VISUAL_SUPPORT[lv.visual] ?? lv.visual) ? h('span.tag', { title: 'You can see this part on the car' }, 'VISIBLE') : null),
       h('span.s', {}, i === fitted ? h('span.tag.real', {}, 'FITTED') : i === 0 ? 'Stock' : g.owns(cat, i) ? 'Owned' : g.locked(i) ? 'Locked' : g.money(lv.price))))),
       L.desc ? h('div.hint', {}, L.desc) : null,
       miss.length ? h('div.warnlist', {}, `Needs ${miss.join(', ')}.`) : null,
@@ -282,7 +285,6 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
   }
 
   // ---------- LOOK ----------
-  const supports = g.visual.supports;
   const lookSections = () => LOOK_SECTIONS.filter((s) => s.needs.some((n) => supports.has(n)));
   function lookLeft() {
     return [

@@ -31,6 +31,7 @@ import { h } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { Controls } from '../ui/input';
 import { menuScreen, slipScreen } from '../ui/screens';
+import { tutorialOverlay } from '../ui/tutorial';
 
 /** What the current run is for. */
 type RaceMode = { kind: 'career' | 'quick'; racer: string } | { kind: 'test' } | { kind: 'daily' };
@@ -147,13 +148,16 @@ export class Game {
     return this.save.car(id, paintFor(id));
   }
 
-  private async visualFor(car: CarSpec, livery: Livery, tint?: number): Promise<CarVisual> {
+  /** `garage` loads the 200k-triangle model for close-ups; races use the 110k one. */
+  private async visualFor(car: CarSpec, livery: Livery, tint?: number, detail: 'race' | 'garage' = 'race'): Promise<CarVisual> {
     const front = car.drivetrain !== '4x2';
     if (this.realModels.has(car.id)) {
-      try {
-        return await loadCarModel(`cars/${car.id}/race.glb`, front, true, livery, MODELS[car.id]?.supports ?? []);
-      } catch (e) {
-        console.warn('Model failed, using placeholder', e);
+      for (const file of detail === 'garage' ? ['garage', 'race'] : ['race']) {
+        try {
+          return await loadCarModel(`cars/${car.id}/${file}.glb`, front, true, livery, MODELS[car.id]?.supports ?? []);
+        } catch (e) {
+          console.warn(`Model ${file} failed`, e);
+        }
       }
     }
     const v = buildBlockout(4.8, tireRadiusM(car.tire), 2.75, front, true, tint);
@@ -162,18 +166,18 @@ export class Game {
   }
 
   /** Player car visual with its saved looks and fitted visual parts. */
-  private async playerVisual(car: CarSpec): Promise<CarVisual> {
+  private async playerVisual(car: CarSpec, detail: 'race' | 'garage' = 'race'): Promise<CarVisual> {
     const cs = this.carSave(car.id);
-    const v = await this.visualFor(car, cs.livery);
+    const v = await this.visualFor(car, cs.livery, undefined, detail);
     v.applyLivery(cs.livery, compileBuild(car, cs.build).visuals);
     return v;
   }
 
   private menuLoad = 0;
-  private async showMenuCar(previewId?: string) {
+  private async showMenuCar(previewId?: string, detail: 'race' | 'garage' = 'race') {
     // Only the latest request wins if the player taps around while a model loads.
     const token = ++this.menuLoad;
-    const next = await this.playerVisual(this.car(previewId ?? this.save.data.settings.carId));
+    const next = await this.playerVisual(this.car(previewId ?? this.save.data.settings.carId), detail);
     if (token !== this.menuLoad) {
       next.dispose();
       return;
@@ -188,6 +192,7 @@ export class Game {
 
   showMenu() {
     this.leaveGarage();
+    if (this.renderer) this.renderer.scene.environmentRotation.y = 0;
     this.screen = 'menu';
     if (this.renderer) this.renderer.blurPx = 0;
     this.audio.stopEngines();
@@ -200,9 +205,11 @@ export class Game {
     this.ui.replaceChildren(menuScreen(this.save.data, {
       car, real: this.realModels.has(car.id), whp: st.whp, et: st.et,
       daily: { text: daily.text, reward: economyJson.daily, done: this.save.data.dailyDone === daily.date },
-      next: this.nextStep(),
+      next: this.nextRace(),
     }, {
       onCareer: () => this.showCareer(false),
+      onRaceNext: (id) => void this.startRace({ kind: 'career', racer: id }),
+      onTutorial: () => { this.save.data.settings.tutorialDone = false; void this.save.save(); },
       onQuick: () => this.showCareer(true),
       onTest: () => void this.startRace({ kind: 'test' }),
       onDaily: () => void this.startRace({ kind: 'daily' }),
@@ -260,15 +267,19 @@ export class Game {
   }
 
   /** One line under the Career button: who is next. */
-  private nextStep(): string {
+  /** The next career race: first unbeaten racer in the open crew, then its boss. */
+  private nextRace() {
     const p = this.save.data.career;
     for (const [i, crew] of CAREER.crews.entries()) {
       if (!crewOpen(p, i) || p.bosses.includes(crew.id)) continue;
       const r = crew.racers.find((x) => !(p.wins[x.id] ?? 0));
-      if (r) return `Next: ${r.name}, ${crew.name} crew.`;
-      return `Boss: ${crew.boss.name}. Win to unlock ${crew.boss.unlockText?.replace(/\.$/, '').toLowerCase() ?? 'more'}.`;
+      const racer = r ?? crew.boss;
+      return {
+        racerId: racer.id, name: racer.name, crew: crew.name, car: this.car(racer.car).name, quote: racer.lines.before,
+        their: this.dialIn(racer), prize: racePrize(economyJson, crew, !r, true, p.wins[racer.id] ?? 0), boss: !r,
+      };
     }
-    return 'You are the King of Diesel. Defend the title in Quick Race.';
+    return null;
   }
 
   private money(n: number) {
@@ -319,7 +330,9 @@ export class Game {
     this.clearRace();
     const car = this.car(this.save.data.settings.carId);
     this.carSave(car.id);
-    await this.showMenuCar();
+    this.showLoading('Opening the garage');
+    await this.showMenuCar(undefined, 'garage');
+    this.hideLoading();
     if (!this.menuVisual) return;
     const vis = this.menuVisual;
     this.track.group.visible = false;
@@ -383,13 +396,27 @@ export class Game {
     this.track?.tree.set({ prestage: [false, false], stage: [false, false], ambers: 0, green: [false, false], red: [false, false] });
   }
 
+  private loadingEl: HTMLElement | null = null;
+  /** Dims the screen with a spinner while models load, so taps do not land on a screen that is going away. */
+  private showLoading(text: string) {
+    this.hideLoading();
+    this.loadingEl = h('div.loading', { role: 'status', 'aria-live': 'polite' }, h('div', {}, h('div.spin'), h('div.ltext', {}, text)));
+    document.body.append(this.loadingEl);
+  }
+
+  private hideLoading() {
+    this.loadingEl?.remove();
+    this.loadingEl = null;
+  }
+
   async startRace(mode: RaceMode) {
+    this.showLoading(mode.kind === 'test' || mode.kind === 'daily' ? 'Heading to the strip' : 'Rolling to the lanes');
     this.mode = mode;
     const found = mode.kind === 'career' || mode.kind === 'quick' ? findRacer(mode.racer) : null;
     if (found && mode.kind === 'career') {
       // Guard against stale screens: the crew must be open and, for a boss, the racers beaten.
       const p = this.save.data.career;
-      if (!crewOpen(p, found.index) || (found.boss && !bossOpen(p, found.crew))) return;
+      if (!crewOpen(p, found.index) || (found.boss && !bossOpen(p, found.crew))) { this.hideLoading(); return; }
     }
     this.clearRace();
     if (this.menuVisual) {
@@ -420,7 +447,7 @@ export class Game {
       numberColor: r.paint === '#121316' ? '#e9eaec' : '#121316',
     });
     this.visuals = await Promise.all(lanes.map(async (l, i) => {
-      if (i === 0) return this.playerVisual(l.car);
+      if (i === 0) return this.playerVisual(l.car, this.renderer.quality === 'low' ? 'race' : 'garage');
       const lv = rivalLivery(this.rival!);
       const v = await this.visualFor(l.car, lv, this.realModels.has(l.car.id) ? undefined : 0x6f6f78);
       if (!v.isPlaceholder) v.applyLivery(lv, rivalVisuals);
@@ -451,6 +478,10 @@ export class Game {
       onStage: () => this.race?.endBurnout(),
     }, this.controls);
     this.ui.replaceChildren(this.hud.el);
+    this.hideLoading();
+    if (!this.save.data.settings.tutorialDone) {
+      this.ui.append(tutorialOverlay(() => { this.save.data.settings.tutorialDone = true; void this.save.save(); }));
+    }
     this.hud.setPhase('burnout', false);
     this.director.set('burnout');
     this.screen = 'race';
@@ -535,6 +566,7 @@ export class Game {
       notes: this.notes,
       money: (n) => `${PARTS.currency}${Math.round(n).toLocaleString('en-US')}`,
       onAgain: () => void this.startRace(this.mode),
+      onGarage: () => void this.showGarage(),
       onMenu: () => this.showMenu(),
     }));
   }
@@ -657,8 +689,12 @@ export class Game {
       const z = i === 0 ? LANE_Z.player : LANE_Z.rival;
       const r = lane.vehicle.radius;
       const wa = this.wheelAngle[i]!;
-      wa[0] = (wa[0]! + s.wheelOmega * dt) % (Math.PI * 2);
-      wa[1] = (wa[1]! + (s.v / r) * dt) % (Math.PI * 2);
+      // Shown spin is capped: past ~13 rad/s the eye (and a 60 Hz screen) would see spokes strobe backwards,
+      // so the rim keeps a believable slow turn and the blur disc carries the speed.
+      const cap = (w: number) => Math.sign(w) * Math.min(Math.abs(w), 13);
+      wa[0] = (wa[0]! + cap(s.wheelOmega) * dt) % (Math.PI * 2);
+      wa[1] = (wa[1]! + cap(s.v / r) * dt) % (Math.PI * 2);
+      vis.setWheelSpeed(s.wheelOmega, s.v / r);
       const idleShake = s.v < 0.5 ? Math.sin(performance.now() * 0.001 * (s.engineRpm / 60) * Math.PI) * 0.0025 * (1.2 - s.load) : 0;
       vis.update(x - vis.frontTyreX, z, wa[0]!, wa[1]!, s.pitch, idleShake);
       vis.updateLights(this.renderer.camera, s.v > 0.3 && s.load < 0.05 && race.phase !== 'racing');
@@ -696,6 +732,8 @@ export class Game {
     const px = race.player.vehicle.state.x - (this.visuals[0]?.frontTyreX ?? 2.7);
     const rx = race.lanes[1] ? race.lanes[1].vehicle.state.x - (this.visuals[1]?.frontTyreX ?? 2.7) : null;
     this.director.update(dt, { x: px, z: LANE_Z.player, v: player.v }, rx);
+    // Floodlight reflections slide over the paint as the car runs down the strip.
+    this.renderer.scene.environmentRotation.y = -px * 0.012;
     // Background motion blur follows how fast the camera is panning.
     const camX = this.renderer.camera.position.x;
     const pan = Math.abs(camX - this.lastCamX) / Math.max(1e-3, dt);
