@@ -13,6 +13,10 @@ const SIZES = {
   i11: { width: 896, height: 414, dpr: 2 },
   max: { width: 932, height: 430, dpr: 3 },
   ipad: { width: 1180, height: 820, dpr: 2 },
+  'se-p': { width: 375, height: 667, dpr: 2 },
+  'android-p': { width: 360, height: 780, dpr: 3 },
+  'i11-p': { width: 414, height: 896, dpr: 2 },
+  'max-p': { width: 430, height: 932, dpr: 3 },
 };
 const pick = (process.argv[4] ?? Object.keys(SIZES).join(',')).split(',');
 const browser = await webkit.launch();
@@ -33,7 +37,7 @@ for (const name of pick) {
       if (cs.visibility === 'hidden' || cs.display === 'none') continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      if (el.closest('.chips, .gbody, .side, .sheet, .slip, .list, .scroll')) {
+      if (el.closest('.pbody, .chips, .sheet, .slip, .tabs')) {
         // inside scrollers only check horizontal overflow of the scroller itself
       } else if (r.right > W + 1 || r.bottom > H + 1 || r.left < -1 || r.top < -1) bad.push(`out ${el.className || el.tagName} ${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}`);
       if ((el.tagName === 'BUTTON') && (r.height < 40 || r.width < 40) && !el.closest('.dots')) bad.push(`small-target "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)}" ${r.width|0}x${r.height|0}`);
@@ -48,7 +52,7 @@ for (const name of pick) {
   await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.visibility === 'visible', null, { timeout: 30000 });
   await shot('00-boot');
   await page.locator('.boot').click();
-  await page.waitForSelector('.menu');
+  await page.waitForSelector('.screen.home');
   await page.evaluate(() => {
     const g = window.__dd;
     const d = g.save.data;
@@ -63,19 +67,19 @@ for (const name of pick) {
   await page.waitForTimeout(400);
   await shot('02-settings'); issues.push(...await overflow('settings'));
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Career/ }).click();
+  await page.getByRole('button', { name: 'Career', exact: true }).click();
   await page.waitForTimeout(600);
   await shot('03-career'); issues.push(...await overflow('career'));
   await page.getByRole('button', { name: 'Back to menu' }).click();
-  await page.getByRole('button', { name: /^Cars/ }).click();
+  await page.getByRole('button', { name: 'Cars', exact: true }).click();
   await page.waitForTimeout(1200);
   await shot('04-cars'); issues.push(...await overflow('cars'));
   await page.getByRole('button', { name: 'Back to menu' }).click();
-  await page.getByRole('button', { name: /^Garage/ }).click();
+  await page.getByRole('button', { name: 'Garage', exact: true }).click();
   await page.waitForSelector('.garage', { timeout: 20000 });
   await page.waitForTimeout(2200);
   await shot('05-garage-parts'); issues.push(...await overflow('garage'));
-  await page.locator('.gleft .card', { hasText: 'Turbo' }).first().click();
+  await page.locator('.panel .card', { hasText: 'Turbo' }).first().click();
   await page.waitForTimeout(400);
   await shot('06-garage-part'); issues.push(...await overflow('garage-part'));
   for (const [i, t] of ['ECU', 'Dyno', 'Looks', 'Health'].entries()) {
@@ -83,8 +87,8 @@ for (const name of pick) {
     if (await tab.count()) { await tab.click(); await page.waitForTimeout(900); await shot(`0${7 + i}-garage-${t.toLowerCase()}`); issues.push(...await overflow(`garage-${t}`)); }
   }
   await page.getByRole('button', { name: 'Back to menu' }).click();
-  await page.waitForSelector('.menu');
-  await page.getByRole('button', { name: /^Test and Tune/ }).click();
+  await page.waitForSelector('.screen.home');
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
   await page.waitForSelector('.hud', { timeout: 20000 });
   await page.waitForTimeout(900);
   await shot('11-hud'); issues.push(...await overflow('hud'));

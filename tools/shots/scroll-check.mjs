@@ -9,16 +9,16 @@ const page = await ctx.newPage();
 await page.goto(base);
 await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.visibility === 'visible', null, { timeout: 30000 });
 await page.locator('.boot').click();
-await page.waitForSelector('.menu');
+await page.waitForSelector('.screen.home');
 // true = the page let the drag through (scroll allowed), false = blocked.
 const drag = (sel) => page.evaluate((sel) => {
   const el = document.querySelector(sel);
   if (!el) return 'missing';
   return el.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }));
 }, sel);
-await page.getByRole('button', { name: /^Career/ }).click();
+await page.getByRole('button', { name: 'Career', exact: true }).click();
 await page.waitForTimeout(500);
-console.log('career crew list scrolls:', await drag('.menu.career .gbody .card'));
-console.log('career racer panel scrolls:', await drag('.menu.career .side:last-child .card'));
+console.log('career racer list scrolls:', await drag('.screen.career .pbody .card'));
+console.log('crew chips scroll sideways:', await drag('.screen.career .chips button'));
 console.log('3D view blocked:', !(await drag('#scene')));
 await browser.close();

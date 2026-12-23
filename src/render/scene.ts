@@ -92,6 +92,11 @@ export class SceneRenderer {
     this.renderer.setSize(w, h, false);
     this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / Math.max(1, h);
+    // Upright phones: keep about the same sideways field of view as a landscape screen (a 38° vertical FOV
+    // would show only a sliver of the car), within reason so the picture does not fish-eye.
+    const hfov = 2 * Math.atan(Math.tan((38 * Math.PI) / 360) * Math.max(this.camera.aspect, 1.6));
+    const vfov = this.camera.aspect >= 1.6 ? 38 : Math.min(78, (2 * Math.atan(Math.tan(hfov / 2) / this.camera.aspect) * 180) / Math.PI);
+    this.camera.fov = vfov;
     this.camera.updateProjectionMatrix();
   }
 
@@ -212,11 +217,11 @@ export class SceneRenderer {
   }
 
   /** Shift the picture's centre sideways (px) so the car sits in the gap between side panels. */
-  setCenterOffset(px: number) {
+  setCenterOffset(px: number, py = 0) {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    if (Math.abs(px) < 1) this.camera.clearViewOffset();
-    else this.camera.setViewOffset(w, h, -px, 0, w, h);
+    if (Math.abs(px) < 1 && Math.abs(py) < 1) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(w, h, -px, -py, w, h);
   }
 
   /** Switch between the night strip and the garage studio (lights, reflections, background). */
@@ -321,7 +326,8 @@ export class CameraDirector {
     this.modeT += dt;
     const p = new THREE.Vector3();
     const l = new THREE.Vector3();
-    const portraitish = this.camera.aspect < 1.6 ? 1.15 : 1;
+    // Upright phones show a narrow slice sideways: come closer so the car still fills the frame.
+    const portraitish = this.camera.aspect < 1 ? 0.72 : this.camera.aspect < 1.6 ? 1.15 : 1;
     switch (this.mode) {
       case 'menu': {
         this.menuAngle += dt * 0.12;
@@ -334,17 +340,17 @@ export class CameraDirector {
       }
       case 'burnout':
         // Front three-quarter: the smoke rolls away behind the car instead of over the lens.
-        p.set(target.x + 7.2, 1.35, target.z + 2.9);
+        p.set(target.x + 7.2 * portraitish, 1.35, target.z + 2.9);
         l.set(target.x - 1.2, 0.75, target.z - 0.5);
         break;
       case 'stage':
         // Front three-quarter, with the tree and the beams in view while you creep in.
-        p.set(target.x + 6.8, 1.3, target.z + 2.9);
+        p.set(target.x + 6.8 * portraitish, 1.3, target.z + 2.9);
         l.set(target.x - 0.6, 0.8, target.z - 0.8);
         break;
       case 'launch':
         // Low, just behind and outside the rear wheel: the squat and the smoke sell the launch.
-        p.set(target.x - 4.8, 0.75, target.z + 2.9);
+        p.set(target.x - 4.8 * Math.min(1, portraitish + 0.1), 0.75, target.z + 2.9);
         l.set(target.x + 1.4, 0.8, target.z - 0.3);
         break;
       case 'chase': {
@@ -352,8 +358,10 @@ export class CameraDirector {
         // Framed relative to the car, so the camera never lags or jitters at speed.
         const k = Math.min(1, target.v / 45);
         const lead = rivalX !== null ? Math.max(-2, Math.min(4, (rivalX - target.x) * 0.3)) : 0;
-        const rel = new THREE.Vector3(-7.4 - 2.4 * k, 2.4 + 0.3 * k, 2.9);
-        const aim = new THREE.Vector3(4 + 6 * k + lead, -0.25, -0.9 - (rivalX !== null ? 0.6 : 0));
+        // Upright screens are narrow: sit more directly behind the car so it stays centred.
+        const side = this.camera.aspect < 1 ? 0.45 : 1;
+        const rel = new THREE.Vector3((-7.4 - 2.4 * k) * Math.min(1, portraitish + 0.08), 2.4 + 0.3 * k, 2.9 * side);
+        const aim = new THREE.Vector3(4 + 6 * k + lead, -0.25, (-0.9 - (rivalX !== null ? 0.6 : 0)) * side);
         if (this.modeT <= dt) {
           this.rel.copy(this.pos).sub(new THREE.Vector3(target.x, 0, target.z));
           this.aimRel.copy(this.look).sub(new THREE.Vector3(target.x, 0, target.z));

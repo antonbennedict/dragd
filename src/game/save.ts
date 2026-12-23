@@ -23,7 +23,7 @@ export interface CarSave {
 
 export interface SaveData {
   version: 3;
-  settings: { shiftMode: ShiftMode; quality: Quality; devOverlay: boolean; carId: string; webgpu: boolean; freeParts: boolean; tutorialDone: boolean };
+  settings: { shiftMode: ShiftMode; quality: Quality; devOverlay: boolean; carId: string; webgpu: boolean; freeParts: boolean; tutorialDone: boolean; /** The player chose the graphics level themselves; until then every launch starts on High. */ qualityPicked: boolean };
   best: Record<string, Timeslip>;
   runs: number;
   lastExportAt: number;
@@ -41,7 +41,7 @@ const KEY = 'save';
 export function defaultSave(): SaveData {
   return {
     version: 3,
-    settings: { shiftMode: 'manual', quality: 'medium', devOverlay: false, carId: CAREER.starterCar, webgpu: false, freeParts: false, tutorialDone: false },
+    settings: { shiftMode: 'manual', quality: 'high', devOverlay: false, carId: CAREER.starterCar, webgpu: false, freeParts: false, tutorialDone: false, qualityPicked: false },
     best: {},
     runs: 0,
     lastExportAt: Date.now(),
@@ -59,6 +59,8 @@ function migrate(d: Record<string, unknown>): SaveData | null {
   if (d.version === 1 || d.version === 2 || d.version === 3) {
     const s = d as unknown as Partial<SaveData>;
     const settings = { ...base.settings, ...(s.settings ?? {}) };
+    // Graphics start on High unless the player picked a level by hand (older saves stored automatic drops).
+    if (!settings.qualityPicked) settings.quality = 'high';
     // Before the career, every car was free to drive: keep the one in use and any already built.
     const owned = s.owned ?? [...new Set([CAREER.starterCar, settings.carId, ...Object.keys(s.cars ?? {})])];
     return {

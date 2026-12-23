@@ -116,7 +116,7 @@ export class Smoke {
       depthWrite: false,
       uniforms: {
         tFlip: { value: makeFlipbook() },
-        uAmbient: { value: new THREE.Color(0.16, 0.17, 0.2) },
+        uAmbient: { value: new THREE.Color(0.22, 0.23, 0.27) },
         uWarm: { value: new THREE.Color(1.0, 0.78, 0.5) },
         uPoleStep: { value: 40 },
         uPoleStart: { value: -70 },
@@ -150,9 +150,11 @@ export class Smoke {
           float ground = smoothstep(0.0, 0.45, vY);
           float a = t.a * vA * ground;
           if (a < 0.003) discard;
-          vec3 smokeCol = mix(vec3(0.05, 0.05, 0.055), vec3(0.78, 0.78, 0.8), vS);
+          vec3 smokeCol = mix(vec3(0.05, 0.05, 0.055), vec3(0.86, 0.86, 0.88), vS);
           vec3 light = uAmbient + uWarm * vWarm;
-          vec3 col = smokeCol * t.rgb * (light * 2.2 + 0.25);
+          // Thin wisps let floodlight through and glow; dense cores stay shaded (cheap translucency).
+          float thin = 1.0 - smoothstep(0.15, 0.85, t.a);
+          vec3 col = smokeCol * t.rgb * (light * 2.4 + 0.3) * (1.0 + thin * 0.45 * vS);
           gl_FragColor = vec4(col, a);
           #include <colorspace_fragment>
         }`,

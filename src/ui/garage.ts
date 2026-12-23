@@ -58,12 +58,21 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
   let proTimer = 0;
   const supports = g.visual.supports;
 
-  const left = h('div.side.carbon.gleft');
-  const right = h('div.side.carbon.gright');
-  const orbit = h('div.orbit', { 'aria-label': 'Drag to turn the car, pinch to zoom' });
-  const statbar = h('div.statbar.carbon');
+  // One panel (bottom in portrait, right in landscape) so the car keeps most of the screen.
+  // Each tab opens on its list; tapping an item drills into its detail, with a back row to return.
+  let view: 'list' | 'detail' = 'list';
+  const panel = h('section.panel.carbon', { 'aria-label': 'Garage' });
+  const statbar = h('div.statstrip', { 'aria-label': 'Current build' });
+  const rev = h('button.btn.rev', { 'aria-label': 'Hold to rev the engine' }, 'Rev');
+  {
+    const press = (on: boolean) => (e: Event) => { e.preventDefault(); g.rev(on); rev.classList.toggle('held', on); };
+    rev.addEventListener('pointerdown', press(true));
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rev.addEventListener(ev, press(false));
+  }
+  const orbit = h('div.stage.orbit', { 'aria-label': 'Drag to turn the car, pinch to zoom' }, statbar, h('div.stagefoot', {}, h('span.hint', {}, 'Drag to turn · pinch to zoom'), rev));
   const toastEl = h('div.toast', { role: 'status', 'aria-live': 'polite' });
-  const el = h('div.garage', {}, left, h('div.mid', {}, orbit, statbar), right, toastEl);
+  const top = h('header.topbar');
+  const el = h('div.screen.garage', {}, top, orbit, panel, toastEl);
 
   // ---------- orbit / pinch ----------
   const pts = new Map<number, { x: number; y: number }>();
@@ -103,9 +112,11 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
   };
 
   // ---------- shared bits ----------
-  const header = () => h('div.ghead', {},
-    h('button.btn.icon', { 'aria-label': 'Back to menu', html: ICON.back, onclick: () => { g.previewLivery(g.cs.livery); onBack(); } }),
-    h('div', {}, h('div.gname', {}, g.car.name), h('div.cash.num', {}, g.free ? 'Free parts (testing)' : g.money(g.cash))));
+  const header = () => [
+    h('button.icon-btn', { 'aria-label': 'Back to menu', html: ICON.back, onclick: () => { g.previewLivery(g.cs.livery); onBack(); } }),
+    h('div.ttl', {}, h('div.tname', {}, g.car.name), h('div.tsub', {}, `${g.car.engine.code} ${(g.car.engine.displacementCc / 1000).toFixed(1)} L · ${g.car.gearbox.ratios.length}-speed ${g.car.gearbox.type} · ${g.car.drivetrain.replace('_', ' ')}`)),
+    h('div.chip.cash.num', { 'aria-label': 'Cash' }, g.free ? 'FREE' : g.money(g.cash)),
+  ];
   const tabs = () => h('div.tabs', { role: 'tablist' }, ...TABS.map((t) => h('button', {
     role: 'tab', 'aria-selected': String(t.id === tab), onclick: () => setTab(t.id),
   }, t.name)));
@@ -409,6 +420,7 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
       g.previewLivery(draft);
     }
     tab = t;
+    view = 'list';
     if (t === 'parts') focusCat();
     else if (t === 'look') g.focus(LOOK_SECTIONS.find((s) => s.id === lookSec)!.focus);
     else if (t === 'ecu' || t === 'service') g.focus('front');
@@ -417,36 +429,44 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
   }
 
   function renderStatbar() {
-    const s = g.stats();
-    const rev = h('button.btn.rev', { 'aria-label': 'Hold to rev the engine' }, 'Rev');
-    const press = (on: boolean) => (e: Event) => { e.preventDefault(); g.rev(on); rev.classList.toggle('held', on); };
-    rev.addEventListener('pointerdown', press(true));
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rev.addEventListener(ev, press(false));
+    const st = g.stats();
+    const item = (v: string, unit: string) => h('div.si', {}, h('b.num', {}, v), h('span', {}, unit));
     statbar.replaceChildren(
-      h('div', {}, h('b.num', {}, s.whp.toFixed(0)), h('span', {}, 'whp')),
-      h('div', {}, h('b.num', {}, s.wNm.toFixed(0)), h('span', {}, 'Nm')),
-      h('div.kg', {}, h('b.num', {}, s.kg.toFixed(0)), h('span', {}, 'kg')),
-      h('div.et', {}, h('b.num', {}, s.et?.toFixed(2) ?? '-'), h('span', {}, 'est. 1/4')),
-      rev);
+      item(st.whp.toFixed(0), 'whp'),
+      item(st.wNm.toFixed(0), 'Nm'),
+      item(st.kg.toFixed(0), 'kg'),
+      item(st.et?.toFixed(2) ?? '-', '1/4 s'));
   }
 
+  const TAB_TITLE: Record<Tab, string> = { parts: 'Parts', ecu: 'Maps', dyno: 'Dyno', look: 'Look', service: 'Health' };
   function render() {
-    el.classList.toggle('wide', tab === 'dyno');
-    const L = tab === 'parts' ? partsLeft() : tab === 'ecu' ? ecuLeft() : tab === 'dyno' ? dynoLeft() : tab === 'look' ? lookLeft() : serviceLeft();
-    const R = tab === 'parts' ? partsRight() : tab === 'ecu' ? ecuRight() : tab === 'dyno' ? [canvas] : tab === 'look' ? lookRight() : serviceRight();
-    const body = left.querySelector('.gbody');
-    const scrollL = body && body.getAttribute('data-tab') === tab ? body.scrollTop : 0;
-    const scrollR = right.getAttribute('data-tab') === tab ? right.scrollTop : 0;
-    // Header and tabs stay put; only the tab's content scrolls.
-    const items = L.filter((x): x is HTMLElement => !!x);
+    const L = (tab === 'parts' ? partsLeft() : tab === 'ecu' ? ecuLeft() : tab === 'dyno' ? dynoLeft() : tab === 'look' ? lookLeft() : serviceLeft())
+      .filter((x): x is HTMLElement => !!x);
+    const R = (tab === 'parts' ? partsRight() : tab === 'ecu' ? ecuRight() : tab === 'dyno' ? [] : tab === 'look' ? lookRight() : serviceRight())
+      .filter((x): x is HTMLElement => !!x);
+    const old = panel.querySelector('.pbody');
+    const keep = old && old.getAttribute('data-k') === `${tab}:${view}` ? old.scrollTop : 0;
     // Group chips stay pinned above the scrolling list.
-    const pinned = items[0]?.classList.contains('chips') ? [items.shift()!] : [];
-    const nb = h('div.gbody', { 'data-tab': tab }, ...items);
-    left.replaceChildren(header(), tabs(), ...pinned, nb);
-    right.replaceChildren(...R.filter((x): x is HTMLElement => !!x));
-    right.setAttribute('data-tab', tab);
-    nb.scrollTop = scrollL;
-    right.scrollTop = scrollR;
+    const pinned = view === 'list' && L[0]?.classList.contains('chips') ? [L.shift()!] : [];
+    let body: HTMLElement[];
+    let nav: HTMLElement | null = null;
+    if (tab === 'dyno') body = [h('div.dynowrap', {}, canvas), ...L];
+    else if (view === 'list') body = L;
+    else {
+      nav = h('button.pnav', { onclick: () => { view = 'list'; render(); } }, h('span', { html: ICON.back }), TAB_TITLE[tab]);
+      body = R;
+    }
+    const pbody = h('div.pbody', { 'data-k': `${tab}:${view}` }, ...body);
+    // In a list, tapping an item card opens its detail. Capture runs before the card's own handler renders.
+    if (view === 'list' && tab !== 'dyno') {
+      pbody.addEventListener('click', (e) => {
+        const card = (e.target as Element).closest('.card');
+        if (card && pbody.contains(card) && !(card as HTMLButtonElement).disabled) view = 'detail';
+      }, true);
+    }
+    top.replaceChildren(...header());
+    panel.replaceChildren(tabs(), ...pinned, ...(nav ? [nav] : []), pbody);
+    pbody.scrollTop = keep;
     renderStatbar();
     if (tab === 'dyno') requestAnimationFrame(() => drawDyno(canvas, before, after, pullT < 0 ? 1 : Math.min(1, pullT / DYNO_PULL_S), PHYSICS.egt.warnC));
   }

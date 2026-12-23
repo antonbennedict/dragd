@@ -3,9 +3,6 @@ import type { ShiftGrade, VehicleState } from '../sim/types';
 import { h, ICON } from './dom';
 import type { Controls } from './input';
 
-const R = 44;
-const ARC = Math.PI * 1.5;
-const CIRC = R * ARC;
 
 export interface HudOptions {
   redline: number;
@@ -27,8 +24,10 @@ export class Hud {
   readonly el: HTMLElement;
   private readonly prompt: HTMLElement;
   private readonly bulbs: Record<string, HTMLElement> = {};
-  private readonly tachFill: SVGCircleElement;
-  private readonly tachMark: SVGLineElement;
+  private readonly tachFill: HTMLElement;
+  private readonly tachMark: HTMLElement;
+  private readonly knob: HTMLElement;
+  private lastGear = 1;
   private readonly rpmText: HTMLElement;
   private readonly gearText: HTMLElement;
   private readonly speedText: HTMLElement;
@@ -56,51 +55,45 @@ export class Hud {
     );
     this.prompt = h('div.prompt', { role: 'status', 'aria-live': 'polite' }, '');
 
-    // Tach: 270° arc, red zone, green best-shift mark.
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('viewBox', '0 0 110 110');
-    const mk = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>) => {
-      const e = document.createElementNS(svgNS, tag);
-      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-      svg.appendChild(e);
-      return e;
-    };
-    const arcAttrs = (color: string, width: string) => ({ cx: '55', cy: '55', r: String(R), fill: 'none', stroke: color, 'stroke-width': width, transform: 'rotate(135 55 55)', 'stroke-linecap': 'butt' });
-    mk('circle', { ...arcAttrs('#2a2a31', '8'), 'stroke-dasharray': `${CIRC} 999` });
-    const redFrac = 1 - opts.redline / this.maxRpm;
-    mk('circle', { ...arcAttrs('#ef4444', '8'), 'stroke-dasharray': `0 ${CIRC * (1 - redFrac)} ${CIRC * redFrac} 999` });
-    this.tachFill = mk('circle', { ...arcAttrs('#ffb020', '8'), 'stroke-dasharray': `0 999` });
-    this.tachMark = mk('line', { x1: '55', y1: '5', x2: '55', y2: '17', stroke: '#22c55e', 'stroke-width': '3' });
-    this.rpmText = h('div.num.rpm', {}, '0');
-    this.gearText = h('div.num.gear', {}, '1');
-    // Gear in the middle of the tach, rpm under it: one glance reads both.
-    const tachWrap = h('div.tach', {}, svg as unknown as Node, h('div.tcenter', {}, this.gearText, h('div.rpmline', {}, this.rpmText, h('span.unit', {}, ' RPM'))));
-
+    // Tach: one slim bar across the top of the screen, where it only covers sky, never the car.
+    // Amber fill, red zone past the redline, a green tick at the best shift point, LEDs above it.
+    this.tachFill = h('i.tfill');
+    this.tachMark = h('i.tmark');
+    const redFrac = opts.redline / this.maxRpm;
+    const ticks = h('div.tticks', { 'aria-hidden': 'true' }, ...Array.from({ length: Math.floor(this.maxRpm / 1000) + 1 }, (_, k) =>
+      h('span', { style: `left:${((k * 1000) / this.maxRpm) * 100}%` }, String(k))));
+    const tachBar = h('div.tbar', { role: 'img', 'aria-label': 'Rev counter' },
+      h('i.tred', { style: `left:${redFrac * 100}%` }), this.tachFill, this.tachMark);
+    this.rpmText = h('span.num', {}, '0');
+    this.gearText = h('span.num.gearnum', {}, '1');
     this.speedText = h('span.num', {}, '0');
     this.boostText = h('span.num', {}, '0.0');
     this.boostBar = h('i');
     this.egtText = h('span.num', {}, '200');
     this.egtBar = h('i');
     // Shift light: fills green → amber → red toward the best shift point, all flash at it.
-    const shiftLight = h('div.shiftlight', { 'aria-hidden': 'true' }, ...Array.from({ length: 10 }, (_, i) => {
-      const led = h(`i.${i < 4 ? 'g' : i < 7 ? 'a' : 'r'}`);
+    const shiftLight = h('div.shiftlight', { 'aria-hidden': 'true' }, ...Array.from({ length: 12 }, (_, i) => {
+      const led = h(`i.${i < 5 ? 'g' : i < 9 ? 'a' : 'r'}`);
       this.leds.push(led);
       return led;
     }));
-    const cluster = h('div.cluster', {},
-      opts.manual ? shiftLight : null,
-      h('div.readout.speed', {}, this.speedText, h('span.unit', {}, 'KM/H')),
-      tachWrap,
-      h('div.readout.gauges', {},
-        h('div.gline', {}, h('span.unit', {}, 'BOOST'), h('span', {}, this.boostText, h('span.unit', {}, ' bar'))), h('div.bar', {}, this.boostBar),
-        h('div.gline.gap', {}, h('span.unit', {}, 'EGT'), h('span', {}, this.egtText, h('span.unit', {}, ' °C'))), h('div.bar', {}, this.egtBar)),
+    const cluster = h('div.racebar', {},
+      h('div.rb-speed', {}, this.speedText, h('span.unit', {}, 'km/h')),
+      h('div.rb-tach', {}, opts.manual ? shiftLight : null, tachBar, ticks, h('div.rb-rpm', {}, this.rpmText, h('span.unit', {}, ' rpm'))),
+      h('div.rb-gauges', {},
+        h('div.gline', {}, h('span.unit', {}, 'Boost'), h('span', {}, this.boostText, h('span.unit', {}, ' bar'))), h('div.bar', {}, this.boostBar),
+        h('div.gline', {}, h('span.unit', {}, 'EGT'), h('span', {}, this.egtText, h('span.unit', {}, ' °C'))), h('div.bar', {}, this.egtBar)),
     );
 
     // Controls (≥ 56 px targets, thumb zones).
     const brake = h('button.ctl.big.brake', { 'aria-label': 'Brake', html: `${ICON.pedal}<span>Brake</span>` });
     const down = h('button.ctl.shift.down', { 'aria-label': 'Shift down', html: `${ICON.down}` });
-    const up = h('button.ctl.shift.up', { 'aria-label': 'Shift up', html: `${ICON.up}<span>Shift</span>` });
+    // The gear knob: a shifter head with the H-pattern engraved, the current gear on top. Tap it to shift up.
+    this.knob = h('button.ctl.knob', { 'aria-label': 'Shift up' },
+      h('span.kpattern', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 40 28" width="40" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v20M20 4v20M34 4v20M6 14h28"/></svg>' }),
+      this.gearText,
+      h('span.kup', { html: ICON.up }));
+    const up = this.knob;
     const gas = h('button.ctl.big.gas', { 'aria-label': 'Gas', html: `${ICON.pedal}<span>Gas</span>` });
     const nos = h('button.ctl.mid.nos', { 'aria-label': 'Nitrous', disabled: !opts.hasNitrous, html: `${ICON.bottle}<span class="sub">${opts.hasNitrous ? 'NOS' : 'NO KIT'}</span>` });
     this.nosBar = opts.hasNitrous ? h('i', { style: 'width:100%' }) : null;
@@ -126,8 +119,8 @@ export class Hud {
       h('div.hud-top', {}, this.prompt, this.tire, this.warn),
       h('div.tree-wrap', {}, tree),
       this.grade,
-      cluster,
-      h('div.pad.left', {}, brake, h('div.stack', {}, down, up)),
+      h('div.hud-bar', {}, cluster),
+      h('div.pad.left', {}, brake, h('div.stack.shiftstack', {}, up, down)),
       h('div.pad.right', {},
         h('div.stack.nosstack', {}, this.stageBtn, nos, this.nosBar ? h('div.nos-bar', {}, this.nosBar) : null),
         gas),
@@ -167,15 +160,25 @@ export class Hud {
 
   update(s: VehicleState, dt: number) {
     const frac = Math.min(1, s.engineRpm / this.maxRpm);
-    this.tachFill.setAttribute('stroke-dasharray', `${CIRC * frac} 999`);
+    this.tachFill.style.transform = `scaleX(${frac.toFixed(4)})`;
     const opt = this.opts.optimalShift[s.gear - 1];
     if (opt) {
-      const a = 135 + 270 * (opt / this.maxRpm);
-      this.tachMark.setAttribute('transform', `rotate(${a + 90} 55 55)`);
+      this.tachMark.style.left = `${(opt / this.maxRpm) * 100}%`;
       this.tachMark.style.display = '';
     } else this.tachMark.style.display = 'none';
     this.rpmText.textContent = String(Math.round(s.engineRpm / 10) * 10);
-    this.gearText.textContent = s.shiftTimer > 0 ? '·' : String(s.gear);
+    // The knob shows the gear; on a change the number flips in and the knob kicks forward or back.
+    if (s.gear !== this.lastGear) {
+      const upShift = s.gear > this.lastGear;
+      this.lastGear = s.gear;
+      this.gearText.textContent = String(s.gear);
+      for (const [el, cls] of [[this.gearText, 'flip'], [this.knob, upShift ? 'kick-up' : 'kick-down']] as const) {
+        el.classList.remove('flip', 'kick-up', 'kick-down');
+        void el.offsetWidth;
+        el.classList.add(cls);
+      }
+    }
+    this.knob.classList.toggle('shifting', s.shiftTimer > 0);
     if (this.leds.length) {
       const target = opt ?? this.opts.redline;
       const lit = Math.max(0, Math.min(10, Math.floor(((s.engineRpm - (target - 1400)) / 1400) * 10)));

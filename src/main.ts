@@ -10,7 +10,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 // Block page drags everywhere except inside panels that scroll (lists, sheets, the timeslip),
 // and inside a scroller only when it really has something to scroll in that direction.
-const SCROLLERS = '.scroll, .gbody, .side, .sheet, .slip, .chips, .tabs';
+const SCROLLERS = '.pbody, .sheet, .slip, .chips';
 document.addEventListener('touchmove', (e) => {
   let el = (e.target as Element | null)?.closest?.(SCROLLERS) as HTMLElement | null;
   while (el) {

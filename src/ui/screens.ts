@@ -51,56 +51,55 @@ export interface MenuInfo {
   next: { racerId: string; name: string; crew: string; car: string; quote: string; their: number | null; prize: number; boss: boolean } | null;
 }
 
-const tile = (icon: string, title: string, sub: string, onclick: () => void, cls = '') =>
-  h(`button.tile${cls}`, { onclick }, h('span.ti', { html: icon }), h('span.tt', {}, h('b', {}, title), h('small', {}, sub)));
+/** Bottom navigation: icon over a one-word label, so nothing ever wraps or overlaps. */
+const navItem = (icon: string, label: string, onclick: () => void, cls = '') =>
+  h(`button.navbtn${cls}`, { onclick, 'aria-label': label }, h('span.ni', { html: icon }), h('span.nl', {}, label));
 
-/** Main menu: modes on the left, the next race on the right, your car in the middle. */
+/**
+ * Home: a slim top bar, the car as the hero, and one dock at the bottom with the next race and the
+ * main destinations. The same structure works held upright or sideways.
+ */
 export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandlers): HTMLElement {
   const s = save.settings;
   const best = save.best[info.car.id];
   const n = info.next;
   const gap = n && n.their !== null && info.et !== null ? info.et - n.their : null;
-  const el = h('div.menu.home', {},
-    h('div.side.carbon.slide-l', {},
-      h('div.brandrow', {}, h('div.brand', { html: 'DRAG <span>DIESEL</span>' }), h('div.chip.cash.num', { 'aria-label': 'Cash' }, s.freeParts ? 'FREE' : money(save.cash))),
-      h('div.tiles', {},
-        tile(ICON.flag, 'Career', n ? `${n.crew} crew` : 'Champion', () => handlers.onCareer(), '.primary.wide'),
-        tile(ICON.wrench, 'Garage', 'Tune and paint', () => handlers.onGarage()),
-        tile(ICON.car, 'Cars', 'Buy, switch', () => handlers.onCars()),
-        tile(ICON.bolt, 'Quick race', 'Any rival', () => handlers.onQuick()),
-        tile(ICON.timer, 'Test and Tune', 'Solo runs', () => handlers.onTest()),
-      ),
-      h('button.card.daily', { onclick: () => handlers.onDaily(), disabled: info.daily.done },
-        h('span.t', {}, h('span.ic', { html: ICON.calendar }), 'Daily challenge', info.daily.done ? h('span.tag.real', {}, 'DONE') : h('span.tag.hot', {}, money(info.daily.reward))),
-        h('span.s', {}, info.daily.done ? 'Done for today. A new one comes tomorrow.' : info.daily.text)),
-    ),
-    h('div.hero', {},
-      h('button.icon-btn.settings', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers) }),
-      h('div.caption', {},
-        h('div.cname', {}, info.car.name, h(`span.tag${info.real ? '.real' : ''}`, {}, info.real ? 'MODEL' : 'PLACEHOLDER')),
-        h('div.cstats', {},
-          h('span', {}, h('b.num', {}, info.whp.toFixed(0)), ' whp'),
-          h('span', {}, h('b.num', {}, info.et?.toFixed(2) ?? '-'), ' s est.'),
-          h('span.best', {}, h('b.num', {}, best?.quarterS ? best.quarterS.toFixed(2) : '-'), ' s best')),
-        h('button.linkbtn', { onclick: () => handlers.onCars() }, 'Change car'))),
-    h('div.side.carbon.slide-r.upnext', {},
-      h('div.label', {}, n ? (n.boss ? 'Boss race' : 'Up next') : 'Career complete'),
-      n ? h('div', {},
+  const stat = (v: string, unit: string) => h('div.si', {}, h('b.num', {}, v), h('span', {}, unit));
+  const daily = h('button.dailychip', { onclick: () => handlers.onDaily(), disabled: info.daily.done, 'aria-label': `Daily challenge: ${info.daily.text}` },
+    h('span', { html: ICON.calendar }),
+    h('span.dt', {}, info.daily.done ? 'Daily done' : 'Daily'),
+    info.daily.done ? null : h('span.dr.num', {}, money(info.daily.reward)));
+  const top = h('header.topbar', {},
+    h('div.brand', { html: 'DRAG <span>DIESEL</span>' }),
+    daily,
+    h('div.chip.cash.num', { 'aria-label': 'Cash' }, s.freeParts ? 'FREE' : money(save.cash)),
+    h('button.icon-btn', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers) }));
+  const stage = h('div.stage', {},
+    h('div.carcap', {},
+      h('div.cname', {}, h('span', {}, info.car.name), h(`span.tag${info.real ? '.real' : ''}`, {}, info.real ? 'MODEL' : 'PLACEHOLDER')),
+      h('div.statstrip.inline', {},
+        stat(info.whp.toFixed(0), 'whp'),
+        stat(info.et?.toFixed(2) ?? '-', 'est. s'),
+        stat(best?.quarterS ? best.quarterS.toFixed(2) : '-', 'best s')),
+      h('button.linkbtn', { onclick: () => handlers.onCars() }, 'Change car')));
+  const next = n
+    ? h('div.nextcard.carbon', {},
+      h('div.nhead', {},
+        h('div.label', {}, n.boss ? `Boss · ${n.crew}` : `Up next · ${n.crew}`),
         h('div.rname', {}, n.name),
-        h('div.hint', {}, `${n.crew} crew · ${n.car}`),
-        h('div.quote.mt', {}, `“${n.quote}”`)) : h('div.hint', {}, 'You beat every crew. Defend the crown in Quick Race.'),
-      n ? h('div.versus', {},
+        h('div.hint', {}, n.car)),
+      h('div.vsline', {},
         h('div', {}, h('small', {}, 'Them'), h('b.num', {}, n.their?.toFixed(2) ?? '-')),
-        h('div.vs', {}, 'VS'),
-        h('div', {}, h('small', {}, 'You'), h('b.num', { class: gap === null ? '' : gap < 0 ? 'better' : 'worse' }, info.et?.toFixed(2) ?? '-'))) : null,
-      n && gap !== null ? h('div.hint.gaphint', {}, gap < 0
-        ? `Your car is ${Math.abs(gap).toFixed(2)} s quicker on paper. Drive it clean.`
-        : `They are ${gap.toFixed(2)} s quicker on paper. A good light helps; parts help more.`) : null,
-      h('div.actions.stack.sticky', {},
-        n ? h('button.btn.primary', { onclick: () => handlers.onRaceNext(n.racerId) }, h('span', { html: ICON.play }), `Race · ${money(n.prize)}`) : null,
-        n && gap !== null && gap > 0.3 ? h('button.btn', { onclick: () => handlers.onGarage() }, h('span', { html: ICON.wrench }), 'Upgrade first') : null)),
-  );
-  return el;
+        h('div', {}, h('small', {}, 'You'), h('b.num', { class: gap === null ? '' : gap < 0 ? 'better' : 'worse' }, info.et?.toFixed(2) ?? '-'))),
+      h('button.btn.primary.racebtn', { onclick: () => handlers.onRaceNext(n.racerId) }, h('span', { html: ICON.play }), `Race · ${money(n.prize)}`))
+    : h('div.nextcard.carbon', {}, h('div.nhead', {}, h('div.label', {}, 'Career complete'), h('div.hint', {}, 'You beat every crew. Defend the crown in Quick Race.')));
+  const nav = h('nav.navbar', { 'aria-label': 'Main' },
+    navItem(ICON.flag, 'Career', () => handlers.onCareer(), '.primary'),
+    navItem(ICON.wrench, 'Garage', () => handlers.onGarage()),
+    navItem(ICON.car, 'Cars', () => handlers.onCars()),
+    navItem(ICON.bolt, 'Quick', () => handlers.onQuick()),
+    navItem(ICON.timer, 'Test', () => handlers.onTest()));
+  return h('div.screen.home', {}, top, stage, h('div.dock', {}, next, nav));
 }
 
 /** 3D model credits (required by their licences): title, author, source, licence, and that we changed it. */
@@ -110,7 +109,7 @@ function credits(): HTMLElement {
   const link = (href: string | undefined, text: string) => href ? h('a.credit-link', { href, target: '_blank', rel: 'noopener' }, text) : h('span', {}, text);
   return h('div.credits', {},
     h('div.label', {}, 'Credits'),
-    ...cars.map((c) => h('div.hint', {}, link(c.creditUrl, c.credit!), c.license ? ' · ' : '', c.license ? link(c.licenseUrl, c.license) : null,
+    ...cars.map((c) => h('div.hint', {}, link(c.creditUrl, c.credit!), c.license ? ' Â· ' : '', c.license ? link(c.licenseUrl, c.license) : null,
       '. Reduced and re-materialed for this game.')),
     h('div.hint', {}, 'Drag Diesel is a fan project. Car makes are trademarks of their owners; every person, crew, shop and sponsor in the game is fictional.'));
 }

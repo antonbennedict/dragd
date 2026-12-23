@@ -114,10 +114,8 @@ export class Game {
     progress(0.25, 'Building the strip');
     const canvas = document.getElementById('scene') as HTMLCanvasElement;
     this.renderer = new SceneRenderer(canvas, this.save.data.settings.quality);
-    this.renderer.onQualityDrop = (q) => {
-      this.save.data.settings.quality = q;
-      void this.save.save();
-    };
+    // An automatic drop (slow frames) lasts for this session only; the next launch tries High again.
+    this.renderer.onQualityDrop = () => undefined;
     this.director = new CameraDirector(this.renderer.camera);
     this.garageCam = new GarageCamera(this.renderer.camera);
     this.track = buildTrack(this.renderer.quality);
@@ -223,7 +221,10 @@ export class Game {
           return;
         }
         Object.assign(this.save.data.settings, patch);
-        if (patch.quality) this.renderer.setQuality(patch.quality);
+        if (patch.quality) {
+          this.save.data.settings.qualityPicked = true;
+          this.renderer.setQuality(patch.quality);
+        }
         this.updateDev();
         void this.save.save();
       },
@@ -410,6 +411,7 @@ export class Game {
   }
 
   async startRace(mode: RaceMode) {
+    this.renderer.setCenterOffset(0);
     this.showLoading(mode.kind === 'test' || mode.kind === 'daily' ? 'Heading to the strip' : 'Rolling to the lanes');
     this.mode = mode;
     const found = mode.kind === 'career' || mode.kind === 'quick' ? findRacer(mode.racer) : null;
@@ -654,13 +656,12 @@ export class Game {
       const v = this.menuVisual;
       v.update(v.frontTyreX, 0, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
       v.updateLights(this.renderer.camera, false, 0.3);
-      // Centre the car in the gap between the two panels.
-      const r = this.garageView.el.querySelector('.orbit')?.getBoundingClientRect();
-      if (r && r.width > 0) this.renderer.setCenterOffset(r.left + r.width / 2 - window.innerWidth / 2);
+      this.centreOnStage();
     } else if (this.menuVisual) {
       this.director.update(dt, { x: -6, z: LANE_Z.player, v: 0 }, null);
       this.menuVisual.update(-6, LANE_Z.player, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
       this.menuVisual.updateLights(this.renderer.camera, false);
+      this.centreOnStage();
     }
     this.smoke.update(dt);
     this.renderer.render(now);
@@ -741,6 +742,13 @@ export class Game {
     const vp = new THREE.Vector3(cam.position.x + 300, 0.8, LANE_Z.player - 1).project(cam);
     this.renderer.blurCenter.set(Math.min(1, Math.max(0, vp.x * 0.5 + 0.5)), Math.min(1, Math.max(0, vp.y * 0.5 + 0.5)));
     this.renderer.blurPx = this.director.mode === 'chase' ? Math.min(28, Math.max(0, travel - 6) * 0.55) : 0;
+  }
+
+  /** Put the car in the middle of the free area (.stage) of the current screen, not of the whole screen. */
+  private centreOnStage() {
+    const r = document.querySelector('#ui .stage')?.getBoundingClientRect();
+    if (!r || r.width <= 0) return this.renderer.setCenterOffset(0);
+    this.renderer.setCenterOffset(r.left + r.width / 2 - window.innerWidth / 2, r.top + r.height / 2 - window.innerHeight / 2);
   }
 
   private updateDev() {
