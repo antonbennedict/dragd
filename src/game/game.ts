@@ -1,3 +1,4 @@
+import { viewRect, viewSize } from '../platform/web/view';
 import * as THREE from 'three';
 import modelsJson from '../../data/models.json';
 import type { PaintSpec } from '../render/materials';
@@ -190,12 +191,18 @@ export class Game {
       next.setGarage(true);
       // Centre the body on the turntable: the model origin is not the middle of the car.
       this.studioX = next.frontTyreX - visibleCentreX(next.root);
+      // The shop spot casts the car's shadow onto the turntable.
+      next.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !(m.material as THREE.Material).transparent) m.castShadow = true;
+      });
       next.update(this.studioX, 0, 0, 0, 0, 0);
     } else next.update(-6, LANE_Z.player, 0, 0, 0, 0);
   }
 
   /** Home, showroom and garage share the shop: the car side-on on the lit turntable. */
   private studio = false;
+  private pitchVis: number[] = [];
   private studioX = 0;
   private async enterStudio(previewId?: string) {
     this.studio = true;
@@ -223,6 +230,8 @@ export class Game {
     this.garageCam.drift = false;
     this.garageCam.focus('profile');
     void this.enterStudio();
+    // The car idles quietly on the turntable.
+    this.audio.setEngines([this.car(this.save.data.settings.carId).engine.cylinders], false);
     const car = this.car(this.save.data.settings.carId);
     const st = this.playerStats(car.id);
     const daily = this.daily();
@@ -434,6 +443,7 @@ export class Game {
 
   async startRace(mode: RaceMode) {
     this.renderer.setCenterOffset(0);
+    this.pitchVis = [];
     this.showLoading(mode.kind === 'test' || mode.kind === 'daily' ? 'Heading to the strip' : 'Rolling to the lanes');
     this.mode = mode;
     const found = mode.kind === 'career' || mode.kind === 'quick' ? findRacer(mode.racer) : null;
@@ -676,6 +686,10 @@ export class Game {
     } else if (this.studio && this.menuVisual) {
       this.garageCam.update(dt);
       this.garageView?.update(dt);
+      if (!this.garageView) {
+        const e = this.car(this.save.data.settings.carId).engine;
+        this.audio.update([{ rpm: e.idleRpm + Math.sin(now * 0.004) * 12, load: 0, turbo: 0, limiter: false, pan: 0, volume: 0.32 }]);
+      }
       const v = this.menuVisual;
       v.update(this.studioX, 0, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
       v.updateLights(this.renderer.camera, false, 0.3);
@@ -719,8 +733,12 @@ export class Game {
       wa[0] = (wa[0]! + cap(s.wheelOmega) * dt) % (Math.PI * 2);
       wa[1] = (wa[1]! + cap(s.v / r) * dt) % (Math.PI * 2);
       vis.setWheelSpeed(s.wheelOmega, s.v / r);
-      const idleShake = s.v < 0.5 ? Math.sin(performance.now() * 0.001 * (s.engineRpm / 60) * Math.PI) * 0.0025 * (1.2 - s.load) : 0;
-      vis.update(x - vis.frontTyreX, z, wa[0]!, wa[1]!, s.pitch, idleShake);
+      // A soft idle rumble (a fixed slow wobble; the old firing-frequency shake aliased into jitter on 60 Hz screens).
+      const idleShake = s.v < 0.5 ? Math.sin(performance.now() * 0.001 * Math.PI * 2 * 7) * 0.0011 * (1.2 - s.load) : 0;
+      // Body pitch eased toward the sim value: squat and settle read smoothly instead of stepping with each tick.
+      const pv = this.pitchVis[i] ?? s.pitch;
+      this.pitchVis[i] = pv + (s.pitch - pv) * (1 - Math.exp(-dt * 14));
+      vis.update(x - vis.frontTyreX, z, wa[0]!, wa[1]!, this.pitchVis[i]!, idleShake);
       vis.updateLights(this.renderer.camera, s.v > 0.3 && s.load < 0.05 && race.phase !== 'racing');
       const tip = vis.exhaustTip.clone().add(new THREE.Vector3(x - vis.frontTyreX, 0, z));
       this.tips[i] = tip;
@@ -769,9 +787,10 @@ export class Game {
 
   /** Put the car in the middle of the free area (.stage) of the current screen, not of the whole screen. */
   private centreOnStage() {
-    const r = document.querySelector('#ui .stage')?.getBoundingClientRect();
+    const el = document.querySelector('#ui .stage');
+    const r = el ? viewRect(el) : null;
     if (!r || r.width <= 0) return this.renderer.setCenterOffset(0);
-    this.renderer.setCenterOffset(r.left + r.width / 2 - window.innerWidth / 2, r.top + r.height / 2 - window.innerHeight / 2);
+    this.renderer.setCenterOffset(r.left + r.width / 2 - viewSize().w / 2, r.top + r.height / 2 - viewSize().h / 2);
   }
 
   private updateDev() {

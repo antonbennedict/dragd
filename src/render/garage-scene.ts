@@ -265,7 +265,10 @@ export function buildGarageScene(quality: 'low' | 'medium' | 'high'): THREE.Grou
   const alu = M(0xb5b9be, 0.3, 0.9);
 
   // ---- shell ----
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, FRONT - BACK), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.22, metalness: 0.05 }));
+  // Epoxy floor: slightly see-through so the mirror plane under it (High quality) shows the car's reflection.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, FRONT - BACK), new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.2, metalness: 0.05, transparent: quality === 'high', opacity: quality === 'high' ? 0.93 : 1 }));
+  floor.name = 'floor';
+  floor.receiveShadow = true;
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, (FRONT + BACK) / 2);
   g.add(floor);
@@ -301,7 +304,8 @@ export function buildGarageScene(quality: 'low' | 'medium' | 'high'): THREE.Grou
   // ---- turntable: the car sits on it in every studio shot ----
   {
     const r = 3.05;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.04, 0.07, 96), new THREE.MeshStandardMaterial({ map: turntableTexture(), roughness: 0.55, metalness: 0.35 }));
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.04, 0.07, 96), new THREE.MeshStandardMaterial({ map: turntableTexture(), roughness: 0.35, metalness: 0.35, transparent: quality === 'high', opacity: quality === 'high' ? 0.9 : 1 }));
+    top.receiveShadow = true;
     top.position.y = 0.035;
     g.add(top);
     // LED ring around the edge: bright enough to bloom, and it lights the floor around it.

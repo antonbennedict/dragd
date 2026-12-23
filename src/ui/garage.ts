@@ -1,3 +1,4 @@
+import { toView } from '../platform/web/view';
 import looksJson from '../../data/looks.json';
 import { DYNO_PULL_S, type BuildStats, type GarageController } from '../game/garage';
 import type { ExhaustExit, LightColor, Livery, WrapStyle } from '../render/livery';
@@ -84,15 +85,16 @@ export function garageScreen(g: GarageController, onBack: () => void, onTest: ()
   let pinch0 = 0;
   orbit.addEventListener('pointerdown', (e) => {
     orbit.setPointerCapture(e.pointerId);
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pts.set(e.pointerId, toView(e.clientX, e.clientY));
     if (pts.size === 2) pinch0 = spread();
   });
   orbit.addEventListener('pointermove', (e) => {
     const p = pts.get(e.pointerId);
     if (!p) return;
-    if (pts.size === 1) g.orbit(e.clientX - p.x, e.clientY - p.y);
-    p.x = e.clientX;
-    p.y = e.clientY;
+    const v = toView(e.clientX, e.clientY);
+    if (pts.size === 1) g.orbit(v.x - p.x, v.y - p.y);
+    p.x = v.x;
+    p.y = v.y;
     if (pts.size === 2) {
       const s = spread();
       if (pinch0 > 0) g.zoom(s / pinch0);

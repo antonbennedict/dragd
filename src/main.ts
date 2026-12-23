@@ -1,4 +1,5 @@
 import './ui/style.css';
+import { applyOrientation } from './platform/web/view';
 import { GameAudio } from './audio/audio';
 import { Game } from './game/game';
 import { IdbStore } from './platform/web/storage';
@@ -20,12 +21,26 @@ document.addEventListener('touchmove', (e) => {
   e.preventDefault();
 }, { passive: false });
 
+// Always landscape: rotate the page when the phone is held upright (iOS ignores the manifest lock).
+applyOrientation();
+window.addEventListener('resize', applyOrientation);
+window.addEventListener('orientationchange', applyOrientation);
+
 const store = new IdbStore();
 const audio = new GameAudio(webAudioSession);
 const game = new Game(store, webLifecycle, audio);
 const ui = document.getElementById('ui')!;
 // Test hook for automated screenshots: only with ?debug in the URL.
 if (location.search.includes('debug')) (window as unknown as { __dd: Game }).__dd = game;
+
+// iOS only lets audio start inside certain gestures (touchend, click). Try on each until it runs.
+const unlockAudio = () => { if (!audio.running) void audio.unlock(); };
+for (const ev of ['touchend', 'click', 'pointerup', 'keydown']) document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+// A short tick on every button press.
+document.addEventListener('click', (e) => {
+  const b = (e.target as Element | null)?.closest?.('button');
+  if (b && !b.closest('.hud')) audio.click(b.classList.contains('primary') || b.classList.contains('mitem'));
+}, { capture: true });
 
 const boot = bootScreen(() => {
   // Inside the tap: start the audio unlock (iOS rule) and ask to keep our storage.

@@ -1,3 +1,5 @@
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { viewSize } from '../platform/web/view';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import type { Quality } from '../game/save';
@@ -71,7 +73,24 @@ export class SceneRenderer {
     this.resize();
   }
 
+  private shopSpot: THREE.SpotLight | null = null;
+  private shopMirror: Reflector | null = null;
+  /** Shadows from Medium up, the floor mirror on High only. */
+  private applyShopQuality() {
+    const hi = this.quality === 'high';
+    this.renderer.shadowMap.enabled = this.quality !== 'low';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if (this.shopSpot) this.shopSpot.castShadow = this.quality !== 'low';
+    if (this.shopMirror) {
+      this.shopMirror.visible = hi;
+      const rt = this.shopMirror.getRenderTarget();
+      const s = hi ? 1024 : 4;
+      if (rt.width !== s) rt.setSize(s, s);
+    }
+  }
+
   private applyQuality() {
+    this.applyShopQuality();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO[this.quality]));
     // Medium and High get the post-processing chain (bloom, grade, vignette, MSAA); Low draws directly.
     if (this.quality === 'low') {
@@ -87,8 +106,7 @@ export class SceneRenderer {
   }
 
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const { w, h } = viewSize();
     this.renderer.setSize(w, h, false);
     this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / Math.max(1, h);
@@ -174,6 +192,29 @@ export class SceneRenderer {
       l.layers.enableAll();
       g.add(l);
     }
+    // Overhead spot on the turntable: the car's real shadow on the disc and floor (Medium and High).
+    const spot = new THREE.SpotLight(0xfff1dc, 60, 16, 0.62, 0.7, 1.6);
+    spot.position.set(0.6, 7.2, 1.4);
+    spot.target.position.set(0, 0, 0);
+    spot.castShadow = true;
+    spot.shadow.mapSize.set(1024, 1024);
+    spot.shadow.bias = -0.0005;
+    spot.shadow.normalBias = 0.02;
+    spot.shadow.radius = 4;
+    spot.shadow.camera.near = 2;
+    spot.shadow.camera.far = 12;
+    spot.layers.enableAll();
+    spot.shadow.camera.layers.enableAll();
+    g.add(spot, spot.target);
+    this.shopSpot = spot;
+    // Mirror plane just under the epoxy floor: the car and lights reflect in it (High only).
+    const mirror = new Reflector(new THREE.PlaneGeometry(22, 19), { textureWidth: 1024, textureHeight: 1024, color: 0x6f6f74, clipBias: 0.003 });
+    mirror.rotation.x = -Math.PI / 2;
+    mirror.position.set(0, -0.004, 1.5);
+    mirror.camera.layers.enableAll();
+    g.add(mirror);
+    this.shopMirror = mirror;
+    this.applyShopQuality();
     g.visible = false;
   }
 
@@ -218,8 +259,7 @@ export class SceneRenderer {
 
   /** Shift the picture's centre sideways (px) so the car sits in the gap between side panels. */
   setCenterOffset(px: number, py = 0) {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const { w, h } = viewSize();
     if (Math.abs(px) < 1 && Math.abs(py) < 1) this.camera.clearViewOffset();
     else this.camera.setViewOffset(w, h, -px, -py, w, h);
   }

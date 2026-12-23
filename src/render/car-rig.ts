@@ -216,6 +216,7 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
   const slickTex = sidewallTexture('KAPIT SLICK', rimR * 1.12, wr * 0.95);
   const ringMat = new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, depthWrite: false, color: 0xcfcfcf });
   const caliperMat = new THREE.MeshStandardMaterial({ color: 0xc41d1d, roughness: 0.35, metalness: 0.2 });
+  const rotorMat = new THREE.MeshStandardMaterial({ color: 0x4b4e53, roughness: 0.42, metalness: 0.85 });
   const decos: WheelDeco[] = placeholder ? [] : wheels.map((w, i) => {
     const size = new THREE.Box3().setFromObject(w).getSize(new THREE.Vector3());
     const side = Math.sign(w.position.z) || 1;
@@ -237,6 +238,11 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
     caliper.rotation.z = a - Math.PI / 2;
     caliper.visible = false;
     still.add(caliper);
+    // Brake rotor behind the spokes (the model's own disc came off with the suspension parts).
+    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.8, rimR * 0.8, 0.028, 36), rotorMat);
+    rotor.rotation.x = Math.PI / 2;
+    rotor.name = 'rotor';
+    still.add(rotor);
     return { wheel: w, spin, still, blur, ring, caliper, side, halfW: size.z / 2, baseScaleZ: w.scale.z, rear: i >= 2 };
   });
   const placeDecos = (widthRear: number) => {
@@ -247,6 +253,8 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
       d.ring.position.z = d.side * (hw + 0.003);
       d.blur.position.z = d.side * (hw - 0.012);
       d.caliper.position.z = d.side * (hw - 0.08);
+      const rotor = d.still.getObjectByName('rotor');
+      if (rotor) rotor.position.z = d.side * (hw - 0.11);
     }
   };
   placeDecos(1);
@@ -676,6 +684,15 @@ export async function loadCarModel(url: string, driveFront: boolean, driveRear: 
   for (const w of found) {
     root.add(w!);
     wheels.push(w!);
+    // The source model hangs its coil springs, shocks and knuckles off each wheel, so they spun with it
+    // (the broken-looking springs under the car at speed). Keep only tyre, rim and centre cap.
+    // Hidden, not removed, so the wheel's measured width (used to place the extras) stays the same.
+    w!.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const names = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => x?.name ?? '');
+      if (names.every((n) => n === 'plastic' || n === 'interior')) m.visible = false;
+    });
   }
   const inNode = (o: THREE.Object3D, name: string) => {
     for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name === name) return true;

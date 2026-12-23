@@ -125,9 +125,28 @@ export class GameAudio {
 
   constructor(private readonly session: AudioSessionControl) {}
 
-  /** Must be called from inside a user gesture. */
+  /**
+   * iPhone: Web Audio follows the ring/silent switch unless a media element is playing, so a silent,
+   * looping <audio> runs alongside the game. That moves the audio session to "playback" on iOS
+   * versions without navigator.audioSession, and the engines are heard with the switch on silent too.
+   */
+  private keepAlive: HTMLAudioElement | null = null;
+  private playKeepAlive() {
+    if (!this.keepAlive) {
+      const a = document.createElement('audio');
+      a.src = URL.createObjectURL(silentWav());
+      a.loop = true;
+      a.setAttribute('playsinline', '');
+      a.preload = 'auto';
+      this.keepAlive = a;
+    }
+    void this.keepAlive.play().catch(() => undefined);
+  }
+
+  /** Must be called from inside a user gesture. Safe to call again on later taps. */
   async unlock() {
     this.session.setPlayback();
+    this.playKeepAlive();
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return; // No Web Audio at all: play silently.
     if (!this.ctx) {
@@ -146,6 +165,7 @@ export class GameAudio {
       try {
         await this.ctx.audioWorklet.addModule(new URL('audio/engine-worklet.js', document.baseURI).href);
         this.ready = true;
+        if (this.wanted) this.setEngines(this.wanted.cylinders, this.wanted.crowd);
       } catch (e) {
         console.warn('AudioWorklet unavailable', e);
       }
@@ -157,19 +177,43 @@ export class GameAudio {
 
   async resume() {
     if (!this.ctx) return;
+    if (this.keepAlive?.paused) this.playKeepAlive();
     const state = this.ctx.state as AudioContextState | 'interrupted';
     if (state === 'suspended' || state === 'interrupted') await this.ctx.resume().catch(() => undefined);
   }
 
   suspend() {
     void this.ctx?.suspend().catch(() => undefined);
+    this.keepAlive?.pause();
+  }
+
+  /** Short mechanical tick for button taps. */
+  click(strong = false) {
+    if (!this.ctx || !this.master || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const f = this.ctx.createBiquadFilter();
+    o.type = 'square';
+    o.frequency.setValueAtTime(strong ? 1400 : 2100, t);
+    o.frequency.exponentialRampToValueAtTime(strong ? 300 : 900, t + 0.05);
+    f.type = 'bandpass';
+    f.frequency.value = strong ? 900 : 1800;
+    g.gain.setValueAtTime(strong ? 0.22 : 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (strong ? 0.09 : 0.05));
+    o.connect(f).connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.1);
   }
 
   get running() {
     return this.ctx?.state === 'running';
   }
 
+  /** What the game asked for: applied as soon as the worklet is loaded, even if that is after the call. */
+  private wanted: { cylinders: number[]; crowd: boolean } | null = null;
   setEngines(cylinders: number[], crowd = true) {
+    this.wanted = { cylinders, crowd };
     for (const v of this.voices) v.stop();
     this.voices = [];
     if (!this.ctx || !this.master || !this.ready) return;
@@ -182,6 +226,7 @@ export class GameAudio {
   }
 
   stopEngines() {
+    this.wanted = null;
     for (const v of this.voices) v.stop();
     this.voices = [];
     this.stopCrowd();
@@ -254,4 +299,18 @@ export class GameAudio {
     src.start(t);
     src.stop(t + 0.35);
   }
+}
+
+/** One second of 8 kHz mono silence as a WAV blob (keeps the iOS audio session in playback mode). */
+function silentWav(): Blob {
+  const rate = 8000, n = rate;
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  str(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return new Blob([buf], { type: 'audio/wav' });
 }

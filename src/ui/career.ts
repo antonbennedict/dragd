@@ -1,3 +1,4 @@
+import { toView } from '../platform/web/view';
 import { bossOpen, CAREER, carUnlocked, crewOpen, type CareerProgress, type CrewDef, type RacerDef } from '../sim/career';
 import type { CarSpec } from '../sim/types';
 import { h, ICON, ledCash, ledDash, plate } from './dom';
@@ -138,8 +139,8 @@ export function carsScreen(v: CarsView): HTMLElement {
     const stage = h('div.stage.swipe', {},
       h('button.arrow.left', { 'aria-label': 'Previous car', onclick: () => step(-1), html: ICON.back }),
       h('button.arrow.right', { 'aria-label': 'Next car', onclick: () => step(1), html: ICON.back }));
-    stage.addEventListener('pointerdown', (e) => { sx = e.clientX; });
-    stage.addEventListener('pointerup', (e) => { if (sx !== null && Math.abs(e.clientX - sx) > 50) step(e.clientX < sx ? 1 : -1); sx = null; });
+    stage.addEventListener('pointerdown', (e) => { sx = toView(e.clientX, e.clientY).x; });
+    stage.addEventListener('pointerup', (e) => { const x = toView(e.clientX, e.clientY).x; if (sx !== null && Math.abs(x - sx) > 50) step(x < sx ? 1 : -1); sx = null; });
     const title = h('div.srtitle', {},
       h('div.label', {}, `${c.role} · ${idx + 1} of ${list.length}`),
       h('div.srname', {}, c.name),

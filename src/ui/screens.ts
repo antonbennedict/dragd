@@ -1,3 +1,4 @@
+import { CAREER } from '../sim/career';
 import type { CarSpec } from '../sim/types';
 import type { Timeslip } from '../sim/timing';
 import type { Quality, SaveData, ShiftMode } from '../game/save';
@@ -61,21 +62,36 @@ export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandler
   const s = save.settings;
   const best = save.best[info.car.id];
   const n = info.next;
-  const item = (label: string, sub: string | null, onclick: () => void, cls = '', disabled = false) =>
-    h(`button.mitem${cls}`, { onclick, disabled }, h('span.mlabel', {}, label), sub ? h('span.msub', {}, sub) : null);
-  const top = h('header.hbar', {},
+  let idx = 0;
+  const item = (label: string, sub: string | null, onclick: () => void, cls = '', disabled = false) => {
+    idx++;
+    return h(`button.mitem${cls}`, { onclick, disabled },
+      h('span.mnum', { 'aria-hidden': 'true' }, String(idx).padStart(2, '0')),
+      h('span.mtext', {}, h('span.mlabel', {}, label), sub ? h('span.msub', {}, sub) : null));
+  };
+  // Career progress for the top bar: the first crew whose boss is still standing.
+  const p = save.career;
+  const crew = CAREER.crews.find((c) => !p.bosses.includes(c.id)) ?? null;
+  const beaten = crew ? [...crew.racers, crew.boss].filter((r) => (p.wins[r.id] ?? 0) > 0).length : 5;
+  const top = h('header.hbar.homebar', {},
     h('button.icon-btn', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers) }),
-    h('div.brand', { html: 'DRAG <span>DIESEL</span>' }),
+    h('div.wordmark', {}, h('div.wm1', { html: 'DRAG <span>DIESEL</span>' }), h('div.wm2', {}, 'Night strip drag racing')),
     h('div.hspacer'),
+    h('button.navpill', { onclick: () => handlers.onCareer(), 'aria-label': crew ? `Career: ${crew.name} crew, ${beaten} of 5 beaten` : 'Career complete' },
+      h('span.npi', { html: ICON.trophy }),
+      h('span.npt', {}, h('b', {}, crew ? crew.name : 'Champion'), h('span.npbar', {}, h('i', { style: `width:${(beaten / 5) * 100}%` }))),
+      h('span.npn.num', {}, crew ? `${beaten}/5` : 'ALL')),
+    h('button.navpill', { onclick: () => handlers.onDaily(), disabled: info.daily.done, 'aria-label': `Daily challenge: ${info.daily.text}` },
+      h('span.npi', { html: info.daily.done ? ICON.check : ICON.calendar }),
+      h('span.npt', {}, h('b', {}, 'Daily'), h('small', {}, info.daily.done ? 'Done today' : money(info.daily.reward)))),
     ledCash(s.freeParts ? 'FREE' : money(save.cash).replace('₱', '')));
   const menu = h('nav.mainmenu', { 'aria-label': 'Main menu' },
-    n ? item('Race', `${n.boss ? 'Boss: ' : ''}${n.name} · ${money(n.prize)}`, () => handlers.onRaceNext(n.racerId), '.hero') : item('Race', 'Career complete', () => handlers.onQuick(), '.hero'),
+    n ? item('Race', `${n.boss ? 'Boss · ' : ''}${n.name} · ${money(n.prize)}`, () => handlers.onRaceNext(n.racerId), '.hero') : item('Race', 'Career complete: any rival', () => handlers.onQuick(), '.hero'),
     item('Career', n ? `${n.crew} crew` : 'All crews beaten', () => handlers.onCareer()),
     item('Quick race', 'Any rival, no prize', () => handlers.onQuick()),
     item('Test and tune', 'Solo timeslips', () => handlers.onTest()),
-    item('Daily', info.daily.done ? 'Done for today' : `${info.daily.text} · ${money(info.daily.reward)}`, () => handlers.onDaily(), '', info.daily.done),
     h('div.msep'),
-    item('My garage', 'Parts, ECU, dyno, looks', () => handlers.onGarage()),
+    item('My garage', 'Parts · ECU · dyno · looks', () => handlers.onGarage()),
     item('Showroom', 'Buy and switch cars', () => handlers.onCars()));
   const fmt2 = (v: number | null, d: number) => (v === null ? '-' : v.toFixed(d));
   const car = h('div.carplate', {},
