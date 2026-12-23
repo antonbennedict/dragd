@@ -135,7 +135,7 @@ export function carsScreen(v: CarsView): HTMLElement {
       h('div.hint', {}, c.notes),
       !v.realModels.has(c.id) ? h('div.warnlist', {}, 'No 3D model yet: this car races as a gray PLACEHOLDER box. The physics are real.') : null,
       msg ? h('div.warnlist', {}, msg) : null,
-      h('div.actions', {},
+      h('div.actions.sticky', {},
         c.id === v.current ? h('button.btn', { disabled: true }, 'Driving')
           : owned ? h('button.btn.primary', { onclick: () => v.onDrive(c.id) }, 'Drive this car')
             : unlocked ? h('button.btn.primary', { onclick: () => { const err = v.onBuy(c.id); if (err) render(err); else render(); } }, `Buy ${v.money(def?.price ?? 0)}`)

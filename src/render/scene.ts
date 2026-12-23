@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import type { Quality } from '../game/save';
-import { BackgroundBlur } from './post';
+import { BackgroundBlur, PostFX } from './post';
 import { buildGarageScene } from './garage-scene';
 
 export interface RenderStats {
@@ -31,6 +31,8 @@ export class SceneRenderer {
   private slowSince: number | null = null;
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private readonly blur = new BackgroundBlur();
+  private post: PostFX | null = null;
+  private lastFrame = 0;
   /** Background blur length in screen pixels; set each frame from car speed. */
   blurPx = 0;
   /** Where the background streaks come from (screen UV); the far end of the strip. */
@@ -71,6 +73,11 @@ export class SceneRenderer {
 
   private applyQuality() {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PIXEL_RATIO[this.quality]));
+    // Medium and High get the post-processing chain (bloom, grade, vignette, MSAA); Low draws directly.
+    if (this.quality === 'low') {
+      this.post?.dispose();
+      this.post = null;
+    } else this.post ??= new PostFX(this.renderer, this.blur);
   }
 
   setQuality(q: Quality) {
@@ -83,6 +90,7 @@ export class SceneRenderer {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
   }
@@ -248,7 +256,13 @@ export class SceneRenderer {
 
   render(now: number) {
     if (this.contextLost) return;
-    this.blur.render(this.renderer, this.scene, this.camera, this.quality === 'low' ? 0 : this.blurPx, this.blurCenter);
+    // Count draw calls and triangles for the whole frame (all passes), not just the last one.
+    this.renderer.info.autoReset = false;
+    this.renderer.info.reset();
+    const dt = this.lastFrame ? Math.min(0.1, (now - this.lastFrame) / 1000) : 0.016;
+    this.lastFrame = now;
+    if (this.post) this.post.render(this.scene, this.camera, this.blurPx, this.blurCenter, this.stage === 'garage' ? 0.22 : 0.45, dt);
+    else this.blur.render(this.renderer, this.scene, this.camera, 0, this.blurCenter);
     this.trackFps(now);
   }
 
@@ -338,7 +352,7 @@ export class CameraDirector {
         // Framed relative to the car, so the camera never lags or jitters at speed.
         const k = Math.min(1, target.v / 45);
         const lead = rivalX !== null ? Math.max(-2, Math.min(4, (rivalX - target.x) * 0.3)) : 0;
-        const rel = new THREE.Vector3(-7.2 - 2.4 * k, 2.05 + 0.3 * k, 2.9);
+        const rel = new THREE.Vector3(-7.4 - 2.4 * k, 2.4 + 0.3 * k, 2.9);
         const aim = new THREE.Vector3(4 + 6 * k + lead, -0.25, -0.9 - (rivalX !== null ? 0.6 : 0));
         if (this.modeT <= dt) {
           this.rel.copy(this.pos).sub(new THREE.Vector3(target.x, 0, target.z));

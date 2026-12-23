@@ -188,8 +188,8 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
       L.desc ? h('div.hint', {}, L.desc) : null,
       miss.length ? h('div.warnlist', {}, `Needs ${miss.join(', ')}.`) : null,
       locked ? h('div.warnlist', {}, `Not on sale yet. ${g.lockText}`) : null,
-      h('div.actions', {}, action),
       pickLevel !== fitted ? compare(now, next) : h('div.hint', {}, 'Pick another level to see what it changes before you buy.'),
+      action ? h('div.actions.sticky', {}, action) : null,
     ];
   }
 
@@ -359,7 +359,7 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
     }
     const price = g.liveryPrice(draft);
     const dirty = JSON.stringify(draft) !== JSON.stringify(g.cs.livery);
-    out.push(h('div.actions', {},
+    if (dirty) out.push(h('div.actions.sticky', {},
       dirty ? h('button.btn.primary', { onclick: () => { const err = g.buyLivery(draft); say(err); if (!err) draft = structuredClone(g.cs.livery); render(); } }, price > 0 && !g.free ? `Apply ${g.money(price)}` : 'Apply') : null,
       dirty ? h('button.btn', { onclick: () => { draft = structuredClone(g.cs.livery); g.previewLivery(draft); render(); } }, 'Revert') : null));
     return out;

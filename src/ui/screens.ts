@@ -96,7 +96,7 @@ export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandler
       n && gap !== null ? h('div.hint.gaphint', {}, gap < 0
         ? `Your car is ${Math.abs(gap).toFixed(2)} s quicker on paper. Drive it clean.`
         : `They are ${gap.toFixed(2)} s quicker on paper. A good light helps; parts help more.`) : null,
-      h('div.actions.stack', {},
+      h('div.actions.stack.sticky', {},
         n ? h('button.btn.primary', { onclick: () => handlers.onRaceNext(n.racerId) }, h('span', { html: ICON.play }), `Race · ${money(n.prize)}`) : null,
         n && gap !== null && gap > 0.3 ? h('button.btn', { onclick: () => handlers.onGarage() }, h('span', { html: ICON.wrench }), 'Upgrade first') : null)),
   );

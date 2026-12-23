@@ -79,8 +79,12 @@ export function buildTrack(quality: 'low' | 'medium' | 'high'): Track {
   }
 
   // ---- surfaces ----
-  const { map: aMap, rough: aRough } = asphaltMaps();
-  const asphaltMat = new THREE.MeshStandardMaterial({ map: aMap, roughnessMap: aRough, roughness: 0.95, metalness: 0 });
+  const { map: aMap, rough: aRough, normal: aNormal } = asphaltMaps();
+  // Slightly less rough than before plus a grain normal map: the floodlights now streak across the strip.
+  const asphaltMat = new THREE.MeshStandardMaterial({
+    map: aMap, roughnessMap: aRough, roughness: 0.86, metalness: 0,
+    normalMap: quality === 'low' ? null : aNormal, normalScale: new THREE.Vector2(0.6, 0.6),
+  });
   const surface = (x0: number, x1: number, z0: number, z1: number, mat: THREE.MeshStandardMaterial, tile: number, y = 0) => {
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
     const uv = g.getAttribute('uv') as THREE.BufferAttribute;
@@ -98,7 +102,7 @@ export function buildTrack(quality: 'low' | 'medium' | 'high'): Track {
   // Rubber laydown: dark tyre tracks from the line downtrack.
   const rubber = new THREE.Mesh(
     new THREE.PlaneGeometry(260, 16),
-    new THREE.MeshStandardMaterial({ map: rubberTexture(), transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+    new THREE.MeshStandardMaterial({ map: rubberTexture(), transparent: true, roughness: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
   );
   rubber.rotation.x = -Math.PI / 2;
   rubber.position.set(-60 + 130, 0.004, 0);

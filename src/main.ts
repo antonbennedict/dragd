@@ -8,7 +8,17 @@ import { bootScreen } from './ui/screens';
 // No pinch-zoom, no double-tap zoom, no page bounce (iOS ignores user-scalable=no on its own).
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
-document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+// Block page drags everywhere except inside panels that scroll (lists, sheets, the timeslip),
+// and inside a scroller only when it really has something to scroll in that direction.
+const SCROLLERS = '.scroll, .gbody, .side, .sheet, .slip, .chips, .tabs';
+document.addEventListener('touchmove', (e) => {
+  let el = (e.target as Element | null)?.closest?.(SCROLLERS) as HTMLElement | null;
+  while (el) {
+    if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) return;
+    el = el.parentElement?.closest(SCROLLERS) as HTMLElement | null;
+  }
+  e.preventDefault();
+}, { passive: false });
 
 const store = new IdbStore();
 const audio = new GameAudio(webAudioSession);

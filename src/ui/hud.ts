@@ -73,9 +73,10 @@ export class Hud {
     this.tachFill = mk('circle', { ...arcAttrs('#ffb020', '8'), 'stroke-dasharray': `0 999` });
     this.tachMark = mk('line', { x1: '55', y1: '5', x2: '55', y2: '17', stroke: '#22c55e', 'stroke-width': '3' });
     this.rpmText = h('div.num.rpm', {}, '0');
-    const tachWrap = h('div.tach', {}, svg as unknown as Node, this.rpmText, h('div.label', {}, 'RPM'));
-
     this.gearText = h('div.num.gear', {}, '1');
+    // Gear in the middle of the tach, rpm under it: one glance reads both.
+    const tachWrap = h('div.tach', {}, svg as unknown as Node, h('div.tcenter', {}, this.gearText, h('div.rpmline', {}, this.rpmText, h('span.unit', {}, ' RPM'))));
+
     this.speedText = h('span.num', {}, '0');
     this.boostText = h('span.num', {}, '0.0');
     this.boostBar = h('i');
@@ -89,19 +90,19 @@ export class Hud {
     }));
     const cluster = h('div.cluster', {},
       opts.manual ? shiftLight : null,
-      h('div.readout', {}, this.speedText, h('span.unit', {}, 'KM/H')),
+      h('div.readout.speed', {}, this.speedText, h('span.unit', {}, 'KM/H')),
       tachWrap,
-      this.gearText,
-      h('div.readout', {}, h('div', {}, this.boostText, h('span.unit', {}, ' BAR')), h('div.bar', {}, this.boostBar),
-        h('div.gap', {}, this.egtText, h('span.unit', {}, ' °C EGT')), h('div.bar', {}, this.egtBar)),
+      h('div.readout.gauges', {},
+        h('div.gline', {}, h('span.unit', {}, 'BOOST'), h('span', {}, this.boostText, h('span.unit', {}, ' bar'))), h('div.bar', {}, this.boostBar),
+        h('div.gline.gap', {}, h('span.unit', {}, 'EGT'), h('span', {}, this.egtText, h('span.unit', {}, ' °C'))), h('div.bar', {}, this.egtBar)),
     );
 
     // Controls (≥ 56 px targets, thumb zones).
     const brake = h('button.ctl.big.brake', { 'aria-label': 'Brake', html: `${ICON.pedal}<span>Brake</span>` });
-    const down = h('button.ctl.mid', { 'aria-label': 'Shift down', html: `${ICON.down}` });
-    const up = h('button.ctl.mid', { 'aria-label': 'Shift up', html: `${ICON.up}` });
+    const down = h('button.ctl.shift.down', { 'aria-label': 'Shift down', html: `${ICON.down}` });
+    const up = h('button.ctl.shift.up', { 'aria-label': 'Shift up', html: `${ICON.up}<span>Shift</span>` });
     const gas = h('button.ctl.big.gas', { 'aria-label': 'Gas', html: `${ICON.pedal}<span>Gas</span>` });
-    const nos = h('button.ctl.mid', { 'aria-label': 'Nitrous', disabled: !opts.hasNitrous, html: `${ICON.bottle}<span class="sub">${opts.hasNitrous ? 'NOS' : 'NO KIT'}</span>` });
+    const nos = h('button.ctl.mid.nos', { 'aria-label': 'Nitrous', disabled: !opts.hasNitrous, html: `${ICON.bottle}<span class="sub">${opts.hasNitrous ? 'NOS' : 'NO KIT'}</span>` });
     this.nosBar = opts.hasNitrous ? h('i', { style: 'width:100%' }) : null;
     controls.bindHold(gas, (v) => (controls.gas = v));
     controls.bindHold(brake, (v) => (controls.brake = v));
@@ -122,14 +123,14 @@ export class Hud {
     this.el = h('div.hud', {},
       opts.goal ? h('div.goal', { role: 'note' }, opts.goal) : null,
       quit,
-      h('div.hud-top', {}, tree, this.prompt),
-      this.warn,
+      h('div.hud-top', {}, this.prompt, this.tire, this.warn),
+      h('div.tree-wrap', {}, tree),
       this.grade,
-      this.tire,
-      this.stageBtn,
       cluster,
-      h('div.pad.left', {}, brake, h('div.stack', {}, up, down)),
-      h('div.pad.right', {}, h('div.stack', { style: 'align-items:center' }, nos, this.nosBar ? h('div.nos-bar', {}, this.nosBar) : null), gas),
+      h('div.pad.left', {}, brake, h('div.stack', {}, down, up)),
+      h('div.pad.right', {},
+        h('div.stack.nosstack', {}, this.stageBtn, nos, this.nosBar ? h('div.nos-bar', {}, this.nosBar) : null),
+        gas),
     );
   }
 

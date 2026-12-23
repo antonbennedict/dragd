@@ -29,7 +29,7 @@ function tex(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
  * Track asphalt, one tile = 8 m: fine aggregate, darker sealer patches, a few hairline cracks.
  * Returns colour and roughness maps that share the same pattern.
  */
-export function asphaltMaps(): { map: THREE.CanvasTexture; rough: THREE.CanvasTexture } {
+export function asphaltMaps(): { map: THREE.CanvasTexture; rough: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
   const S = 1024;
   const [c, g] = canvas(S, S);
   const [rc, rg] = canvas(S, S);
@@ -83,7 +83,25 @@ export function asphaltMaps(): { map: THREE.CanvasTexture; rough: THREE.CanvasTe
     }
     g.stroke();
   }
-  return { map: tex(c), rough: tex(rc, false) };
+  // Normal map from the aggregate: stones stand proud of the binder, so grazing floodlight picks out grain.
+  const lum = g.getImageData(0, 0, S, S).data;
+  const [nc, ng] = canvas(S, S);
+  const nimg = ng.createImageData(S, S);
+  const h = (x: number, y: number) => lum[(((y + S) % S) * S + ((x + S) % S)) * 4]! / 255;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = (h(x - 1, y) - h(x + 1, y)) * 2.2;
+      const dy = (h(x, y - 1) - h(x, y + 1)) * 2.2;
+      const len = Math.hypot(dx, dy, 1);
+      const o = (y * S + x) * 4;
+      nimg.data[o] = ((dx / len) * 0.5 + 0.5) * 255;
+      nimg.data[o + 1] = ((dy / len) * 0.5 + 0.5) * 255;
+      nimg.data[o + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+      nimg.data[o + 3] = 255;
+    }
+  }
+  ng.putImageData(nimg, 0, 0);
+  return { map: tex(c), rough: tex(rc, false), normal: tex(nc, false) };
 }
 
 /** Concrete launch pad slab, one tile = 4 m × 4 m: broom finish across the track, joint lines, tyre grime. */
