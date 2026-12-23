@@ -1,0 +1,7 @@
+{
+  "_note": "Fitted values for fields that cars.json lists as estimates. The loader refuses overrides of confirmed specs. Fitted 2026-12-23 against the quarter-mile targets in tests/calibration.test.ts. Final drive barely moves ET with 6+ gears; the factory TCU shift point and converter stall are what separate these cars.",
+  "cars": {
+    "fortuner_1gd": { "gearbox.stockShiftRpm": 3100, "gearbox.stallRpm": 1800 },
+    "montero_4n15": { "gearbox.stockShiftRpm": 3000, "gearbox.stallRpm": 1600 }
+  }
+}

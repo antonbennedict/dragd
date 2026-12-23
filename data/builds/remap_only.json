@@ -1,0 +1,10 @@
+{
+  "_note": "Stage 3 style remap on completely stock hardware: more fuel, more boost, smoke limiter relaxed, limiters raised. Stock turbo, injectors, pump and intercooler still cap it.",
+  "tune": {
+    "boostTargetBar": 1.7,
+    "fuelScale": 1.4,
+    "smokeLimiterAfr": 15.5,
+    "timingDeg": 2,
+    "railPressureScale": 1.1
+  }
+}

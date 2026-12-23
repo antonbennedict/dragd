@@ -1,0 +1,6 @@
+node_modules/
+dist/
+assets-raw/
+# Licensed car models: never push to a public remote.
+public/cars/
+*.log

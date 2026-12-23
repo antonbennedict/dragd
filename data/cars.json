@@ -1,0 +1,679 @@
+{
+  "$schema_note": "Stock specs per car. Any field named in a car's `estimates` list is an estimate or comes from a related model, not a confirmed spec for this car. Power in kW, torque in Nm, mass in kg. finalDrive is the axle ratio. Tire uses ISO size notation. The sim derives rolling radius from the tire size. gearbox.stallRpm (torque converter stall) and gearbox.stockShiftRpm (where the factory TCU upshifts at full throttle) are never published and are always estimates.",
+  "researchedOn": "2026-12-23",
+  "cars": [
+    {
+      "id": "fortuner_1kd",
+      "name": "Toyota Fortuner (1st gen)",
+      "years": "2005-2015",
+      "role": "starter",
+      "engine": {
+        "code": "1KD-FTV",
+        "layout": "I4",
+        "displacementCc": 2982,
+        "cylinders": 4,
+        "aspiration": "single VNT turbo, intercooled",
+        "powerKw": 120,
+        "powerRpm": 3400,
+        "torqueNm": 343,
+        "torqueRpm": [
+          1400,
+          3200
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4200
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          2.804,
+          1.531,
+          1.0,
+          0.705
+        ],
+        "reverse": 2.393,
+        "finalDrive": 3.909,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4050
+      },
+      "massKg": 1955,
+      "drivetrain": "4x4",
+      "tire": "265/65R17",
+      "estimates": [
+        "gearbox.ratios",
+        "gearbox.reverse",
+        "gearbox.finalDrive",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "engine.torqueRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "163 PS / 343 Nm (pre-2008 rating used). Some markets list a 4-speed auto, later ones a 5-speed. The 4-speed ratios are typical Aisin A340-family values and still need checking. 3.583 shows up as a 1KD Hilux diff ratio, so the final drive is unconfirmed. Tuned reference build (target 12.6-13.2 s): 373 whp / 819 Nm at the wheels.",
+      "sources": [
+        "https://www.auto-data.net/en/toyota-fortuner-i-3.0-d-4d-163hp-3893",
+        "https://auto-data.net/en/toyota-fortuner-i-facelift-2008-3.0-d-4d-171hp-4wd-47003"
+      ]
+    },
+    {
+      "id": "montero_4d56",
+      "name": "Mitsubishi Montero Sport (2nd gen)",
+      "years": "2008-2015",
+      "role": "starter",
+      "engine": {
+        "code": "4D56 VGT (high output)",
+        "layout": "I4",
+        "displacementCc": 2477,
+        "cylinders": 4,
+        "aspiration": "VGT, intercooled",
+        "powerKw": 131,
+        "powerRpm": 4000,
+        "torqueNm": 400,
+        "torqueRpm": [
+          2000,
+          2000
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4400
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          3.789,
+          2.057,
+          1.421,
+          1.0,
+          0.731
+        ],
+        "reverse": 3.865,
+        "finalDrive": 3.917,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4250
+      },
+      "massKg": 1950,
+      "drivetrain": "4x2",
+      "tire": "265/65R17",
+      "estimates": [
+        "gearbox.ratios",
+        "gearbox.reverse",
+        "gearbox.finalDrive",
+        "massKg",
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "engine.powerRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "178 PS. Torque is listed as 400 Nm in some markets and 350 Nm with the 5-speed INVECS-II auto in Malaysia. Using 400 Nm (MT rating) for now; we may switch to 350 Nm for the AT. Gearbox is a 5-speed auto (likely V5A51), ratios unconfirmed.",
+      "sources": [
+        "https://autoboom.co.il/en/catalog/cars/mitsubishi/pajero-sport/2-generation/suv-5-doors/33973",
+        "https://www.caroom.fr/fiche-technique/mitsubishi/pajero/15303-suv-5-portes-2-5-at-4wd-178-cv",
+        "https://paultan.org/research/mitsubishi/pajero-sport/mk1-facelift/2.5-vgt-2014/"
+      ]
+    },
+    {
+      "id": "montero_4n15",
+      "name": "Mitsubishi Montero Sport (3rd gen)",
+      "years": "2016-present",
+      "role": "street",
+      "engine": {
+        "code": "4N15",
+        "layout": "I4",
+        "displacementCc": 2442,
+        "cylinders": 4,
+        "aspiration": "VGT, intercooled",
+        "powerKw": 133,
+        "powerRpm": 3500,
+        "torqueNm": 430,
+        "torqueRpm": [
+          2500,
+          2500
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4400
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          4.845,
+          2.84,
+          1.864,
+          1.428,
+          1.218,
+          1.0,
+          0.817,
+          0.673
+        ],
+        "reverse": 3.425,
+        "finalDrive": 3.692,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4250
+      },
+      "massKg": 1940,
+      "drivetrain": "4x4",
+      "tire": "265/60R18",
+      "estimates": [
+        "gearbox.ratios",
+        "gearbox.reverse",
+        "gearbox.finalDrive",
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "8-speed Aisin auto (code V8AWG). Ratios are unconfirmed. Calibration target: 18.63 s.",
+      "calibrationQuarterMileS": 18.63,
+      "sources": [
+        "https://www.auto-data.net/en/mitsubishi-montero-sport-iii-2.4-mivec-181hp-super-select-4wd-automatic-42760",
+        "https://www.carexpert.com.au/mitsubishi/pajero-sport/2024/gls/powertrain-and-performance"
+      ]
+    },
+    {
+      "id": "mux_4jj3",
+      "name": "Isuzu mu-X (2nd gen)",
+      "years": "2021-present",
+      "role": "street",
+      "engine": {
+        "code": "4JJ3-TCX",
+        "layout": "I4",
+        "displacementCc": 2999,
+        "cylinders": 4,
+        "aspiration": "VGT, intercooled",
+        "powerKw": 140,
+        "powerRpm": 3600,
+        "torqueNm": 450,
+        "torqueRpm": [
+          1600,
+          2600
+        ],
+        "idleRpm": 700,
+        "redlineRpm": 4200
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          3.6,
+          2.09,
+          1.488,
+          1.0,
+          0.687,
+          0.58
+        ],
+        "reverse": 3.732,
+        "finalDrive": 3.727,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4050
+      },
+      "massKg": 2070,
+      "drivetrain": "4x4",
+      "tire": "265/60R18",
+      "estimates": [
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "Aisin AWR6B45 6-speed auto. Ratios and final drive come from Isuzu spec sheets. Kerb weight is 2070-2195 kg depending on trim; LS-U 4x4 used. Calibration target: 17.63 s.",
+      "calibrationQuarterMileS": 17.63,
+      "sources": [
+        "https://resource.digitaldealer.com.au/pdf/106488304567c6a3b85d17f719389775.pdf",
+        "https://ik.imagekit.io/isuzu/spec-sheet/July/specific-specs/mu-X/ISUZU_MU-X_3.0_LSE_4X2_150722.pdf",
+        "https://www.carsales.com.au/research/isuzu/mu-x/2025/ls-u/"
+      ]
+    },
+    {
+      "id": "terra_yd25",
+      "name": "Nissan Terra",
+      "years": "2018-present",
+      "role": "street",
+      "engine": {
+        "code": "YD25DDTi",
+        "layout": "I4",
+        "displacementCc": 2488,
+        "cylinders": 4,
+        "aspiration": "VGT, intercooled",
+        "powerKw": 140,
+        "powerRpm": 3600,
+        "torqueNm": 450,
+        "torqueRpm": [
+          2000,
+          2000
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4400
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          4.887,
+          3.17,
+          2.027,
+          1.412,
+          1.0,
+          0.864,
+          0.775
+        ],
+        "reverse": 3.889,
+        "finalDrive": 3.357,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4250
+      },
+      "massKg": 2000,
+      "drivetrain": "4x2",
+      "tire": "255/60R18",
+      "estimates": [
+        "gearbox.ratios",
+        "gearbox.reverse",
+        "massKg",
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "190 PS / 450 Nm, 7-speed Jatco auto (same as the Navara). The 3.357 final drive is the automatic Navara figure (MY21 Navara spec sheet) and is assumed to carry over. No kerb weight found; GVM is 2700 kg.",
+      "sources": [
+        "https://www.auto-data.net/en/nissan-terra-2.5-ddti-190hp-automatic-38767",
+        "https://media.adtorqueedge.com/new-cars/nissan-aus/navara/MY21_Nissan_Navara_Spec_Sheet.pdf"
+      ]
+    },
+    {
+      "id": "fortuner_1gd",
+      "name": "Toyota Fortuner (2nd gen)",
+      "years": "2015-present",
+      "role": "street",
+      "engine": {
+        "code": "1GD-FTV",
+        "layout": "I4",
+        "displacementCc": 2755,
+        "cylinders": 4,
+        "aspiration": "VNT turbo, intercooled",
+        "powerKw": 150,
+        "powerRpm": 3400,
+        "torqueNm": 500,
+        "torqueRpm": [
+          1600,
+          2800
+        ],
+        "idleRpm": 700,
+        "redlineRpm": 4400
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          3.6,
+          2.09,
+          1.488,
+          1.0,
+          0.687,
+          0.58
+        ],
+        "reverse": 3.732,
+        "finalDrive": 3.909,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4250
+      },
+      "massKg": 2175,
+      "drivetrain": "4x4",
+      "tire": "265/60R18",
+      "estimates": [
+        "gearbox.ratios",
+        "gearbox.reverse",
+        "gearbox.finalDrive",
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "6-speed Aisin AC60F auto. Ratios assumed the same as the related Aisin 6-speed in the mu-X; still need checking. The Brunei site lists 2080-2125 kg; CarExpert's GX kerb weight is 2175 kg. Calibration target: 17.66 s.",
+      "calibrationQuarterMileS": 17.66,
+      "sources": [
+        "https://www.carexpert.com.au/toyota/fortuner/2021/gxl/features-and-specs",
+        "https://www.toyota.com.bn/car/fortuner/fortuner-28/"
+      ]
+    },
+    {
+      "id": "everest_biturbo",
+      "name": "Ford Everest Bi-Turbo",
+      "years": "2022-2024",
+      "role": "mid",
+      "engine": {
+        "code": "2.0 EcoBlue bi-turbo",
+        "layout": "I4",
+        "displacementCc": 1996,
+        "cylinders": 4,
+        "aspiration": "sequential twin turbo",
+        "powerKw": 154,
+        "powerRpm": 3750,
+        "torqueNm": 500,
+        "torqueRpm": [
+          1750,
+          2000
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4500
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          4.696,
+          2.985,
+          2.146,
+          1.769,
+          1.52,
+          1.275,
+          1.0,
+          0.854,
+          0.689,
+          0.636
+        ],
+        "reverse": 4.866,
+        "finalDrive": 3.73,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4350
+      },
+      "massKg": 2267,
+      "drivetrain": "4x2",
+      "tire": "265/65R17",
+      "estimates": [
+        "gearbox.finalDrive",
+        "engine.powerRpm",
+        "engine.torqueRpm",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "10R80 10-speed auto; ratios are the published 10R80 values. No final drive found. Kerb weight is 2259-2274 kg for the RWD version. Calibration target: 17.65 s.",
+      "calibrationQuarterMileS": 17.65,
+      "sources": [
+        "https://auto-data.net/en/ford-everest-iii-u704-2.0d-bi-turbo-209hp-automatic-47164",
+        "https://www.dieselhub.com/transmission/10r80-10l80.html",
+        "https://www.carexpert.com.au/car-news/2022-ford-everest-specifications-detailed"
+      ]
+    },
+    {
+      "id": "trailblazer_28",
+      "name": "Chevrolet Trailblazer 2.8",
+      "years": "2016-2020",
+      "role": "mid",
+      "engine": {
+        "code": "XLD28 Duramax",
+        "layout": "I4",
+        "displacementCc": 2776,
+        "cylinders": 4,
+        "aspiration": "VGT, intercooled",
+        "powerKw": 147,
+        "powerRpm": 3800,
+        "torqueNm": 500,
+        "torqueRpm": [
+          2000,
+          2000
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4400
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          4.065,
+          2.371,
+          1.551,
+          1.157,
+          0.853,
+          0.674
+        ],
+        "reverse": 3.2,
+        "finalDrive": 3.42,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4250
+      },
+      "massKg": 2200,
+      "drivetrain": "4x2",
+      "tire": "265/60R18",
+      "estimates": [
+        "gearbox.finalDrive",
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "200 PS / 500 Nm with the GM 6L50 6-speed (published ratios). The 3.42 final drive is unconfirmed. The 2194-2203 kg kerb weight is for the Holden-badged RG version.",
+      "sources": [
+        "https://www.auto-data.net/en/chevrolet-trailblazer-ii-facelift-2016-2.8d-200hp-automatic-33190",
+        "https://auto-data.net/en/holden-trailblazer-rg-2.8-200hp-43568",
+        "https://www.dieselhub.com/trans/6l50.html",
+        "https://auto.yugatech.com/vehicle/2017-chevrolet-trailblazer-2-8-2wd-ltx/"
+      ]
+    },
+    {
+      "id": "santafe_22",
+      "name": "Hyundai Santa Fe 2.2 CRDi (TM)",
+      "years": "2018-2020",
+      "role": "mid",
+      "engine": {
+        "code": "D4HB R2.2",
+        "layout": "I4",
+        "displacementCc": 2199,
+        "cylinders": 4,
+        "aspiration": "VGT, intercooled",
+        "powerKw": 147,
+        "powerRpm": 3800,
+        "torqueNm": 440,
+        "torqueRpm": [
+          1750,
+          2750
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4600
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          4.808,
+          2.901,
+          1.864,
+          1.424,
+          1.219,
+          1.0,
+          0.799,
+          0.648
+        ],
+        "reverse": 3.425,
+        "finalDrive": 3.32,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4450
+      },
+      "massKg": 1930,
+      "drivetrain": "awd_front_biased",
+      "tire": "235/60R18",
+      "estimates": [
+        "gearbox.ratios",
+        "gearbox.reverse",
+        "gearbox.finalDrive",
+        "massKg",
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "200-202 PS / 440 Nm. Pre-facelift (2018-20) has an 8-speed torque converter auto; the 2021 facelift has an 8-speed DCT. Hyundai AU lists 1870-1995 kg for the 2.2 AWD. Lightest car in the roster. The sim needs a front-biased AWD drivetrain mode for this one.",
+      "sources": [
+        "https://www.hyundai.com/content/dam/hyundai/au/en/models/santa-fe/docs/Hyundai_Santa-Fe_Specifications_Sheet_2020.pdf",
+        "https://www.hyundai.news/newsroom/dam/de/Pressemappen/Santa_Fe/Facelift_2020/Hyundai_Santa_Fe_Diesel_Technische_Daten.pdf"
+      ]
+    },
+    {
+      "id": "patrol_y61_zd30",
+      "name": "Nissan Patrol Y61 3.0",
+      "years": "1997-2016",
+      "role": "heavy_project",
+      "engine": {
+        "code": "ZD30DDTi",
+        "layout": "I4",
+        "displacementCc": 2953,
+        "cylinders": 4,
+        "aspiration": "turbo, intercooled",
+        "powerKw": 116,
+        "powerRpm": 3600,
+        "torqueNm": 354,
+        "torqueRpm": [
+          2000,
+          2000
+        ],
+        "idleRpm": 750,
+        "redlineRpm": 4000
+      },
+      "gearbox": {
+        "type": "manual",
+        "ratios": [
+          4.556,
+          2.625,
+          1.519,
+          1.0,
+          0.836
+        ],
+        "reverse": 4.245,
+        "finalDrive": 4.375
+      },
+      "massKg": 2410,
+      "drivetrain": "4x4",
+      "tire": "275/70R16",
+      "estimates": [
+        "engine.torqueNm",
+        "gearbox.ratios",
+        "gearbox.reverse",
+        "gearbox.finalDrive",
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm"
+      ],
+      "notes": "Listed ratings vary by year: 158 hp / 323 Nm, 170 hp / 363 Nm, and 160 hp facelift. 354 Nm (brief value) sits in between. 5-speed manual or 4-speed auto by year. Heaviest and slowest car: the project build.",
+      "sources": [
+        "https://www.auto-data.net/en/nissan-patrol-v-5-door-y61-3.0-di-16v-5-dr-158hp-automatic-16664",
+        "https://www.auto-data.net/en/nissan-patrol-v-3-door-y61-3.0-di-170hp-285",
+        "https://auto-data.net/en/nissan-patrol-v-5-door-y61-facelift-2004-3.0-di-160hp-4x4-43075"
+      ]
+    },
+    {
+      "id": "everest_v6",
+      "name": "Ford Everest V6",
+      "years": "2022-present",
+      "role": "high",
+      "engine": {
+        "code": "3.0 Lion V6",
+        "layout": "V6",
+        "displacementCc": 2993,
+        "cylinders": 6,
+        "aspiration": "single VGT, intercooled",
+        "powerKw": 184,
+        "powerRpm": 3250,
+        "torqueNm": 600,
+        "torqueRpm": [
+          1750,
+          2250
+        ],
+        "idleRpm": 700,
+        "redlineRpm": 4400
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          4.696,
+          2.985,
+          2.146,
+          1.769,
+          1.52,
+          1.275,
+          1.0,
+          0.854,
+          0.689,
+          0.636
+        ],
+        "reverse": 4.866,
+        "finalDrive": 3.31,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4250
+      },
+      "massKg": 2470,
+      "drivetrain": "4x4_fulltime",
+      "tire": "255/55R20",
+      "estimates": [
+        "gearbox.finalDrive",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "10R80 10-speed. Kerb weight is 2454-2492 kg for V6 trims. Sport trim tire size used. Calibration target: 16.80 s.",
+      "calibrationQuarterMileS": 16.8,
+      "sources": [
+        "https://www.carsguide.com.au/adventure/ford-everest-sport-30-89990",
+        "https://www.4x4australia.com.au/?p=356918",
+        "https://www.carexpert.com.au/car-news/2022-ford-everest-specifications-detailed"
+      ]
+    },
+    {
+      "id": "lc300_f33a",
+      "name": "Toyota Land Cruiser 300",
+      "years": "2021-present",
+      "role": "top",
+      "engine": {
+        "code": "F33A-FTV",
+        "layout": "V6",
+        "displacementCc": 3346,
+        "cylinders": 6,
+        "aspiration": "twin turbo, intercooled",
+        "powerKw": 227,
+        "powerRpm": 4000,
+        "torqueNm": 700,
+        "torqueRpm": [
+          1600,
+          2600
+        ],
+        "idleRpm": 650,
+        "redlineRpm": 4600
+      },
+      "gearbox": {
+        "type": "auto",
+        "ratios": [
+          4.923,
+          3.257,
+          2.349,
+          1.944,
+          1.532,
+          1.193,
+          1.0,
+          0.801,
+          0.661,
+          0.613
+        ],
+        "reverse": 4.307,
+        "finalDrive": 3.307,
+        "stallRpm": 2100,
+        "stockShiftRpm": 4450
+      },
+      "massKg": 2580,
+      "drivetrain": "4x4_fulltime",
+      "tire": "265/65R18",
+      "estimates": [
+        "tire",
+        "engine.idleRpm",
+        "engine.redlineRpm",
+        "gearbox.stallRpm",
+        "gearbox.stockShiftRpm"
+      ],
+      "notes": "Ratios and diff ratio come from the 2022 LC300 spec sheet. Kerb weight is 2495 kg (GX) to 2630 kg (GR Sport); GXL value used. Calibration target: 15.85 s.",
+      "calibrationQuarterMileS": 15.85,
+      "sources": [
+        "https://autoexpert.com.au/s/2022-LC300_Spec-Sheet.pdf",
+        "https://www.carexpert.com.au/toyota/landcruiser/gxl/features-and-specs"
+      ]
+    }
+  ]
+}

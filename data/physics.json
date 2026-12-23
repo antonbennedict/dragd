@@ -1,0 +1,133 @@
+{
+  "_note": "Global simulation constants. Per-car values live in cars.json; fitted values for estimated specs live in calibration.json.",
+  "sim": {
+    "hz": 120,
+    "substeps": 4
+  },
+  "world": {
+    "gravity": 9.81,
+    "airDensity": 1.2,
+    "ambientC": 30
+  },
+  "track": {
+    "sixtyFtM": 18.288,
+    "eighthM": 201.168,
+    "quarterM": 402.336,
+    "rolloutM": 0.3,
+    "shutdownM": 250
+  },
+  "chassis": {
+    "cgHeightM": 0.78,
+    "frontStaticFraction": 0.53,
+    "defaultWheelbaseM": 2.75,
+    "cdA": 1.3,
+    "rollingResistance": 0.015,
+    "pitchStiffness": 90,
+    "pitchDamping": 14,
+    "pitchGain": 0.0065
+  },
+  "drivetrain": {
+    "efficiency": {
+      "4x2": 0.88,
+      "4x4": 0.83,
+      "4x4_fulltime": 0.83,
+      "awd_front_biased": 0.86
+    },
+    "drivenLoadRear": {
+      "4x2": [
+        0,
+        1
+      ],
+      "4x4": [
+        1,
+        1
+      ],
+      "4x4_fulltime": [
+        1,
+        1
+      ],
+      "awd_front_biased": [
+        1,
+        0.55
+      ]
+    },
+    "wheelInertiaEach": 1.6,
+    "transInertia": 0.08,
+    "converter": {
+      "stallRpm": 2100,
+      "stallTorqueRatio": 2.0,
+      "couplingSpeedRatio": 0.86,
+      "lockupFromGear": 2,
+      "lockupMinRpm": 1500
+    },
+    "clutch": {
+      "capacityFactor": 1.5,
+      "engageTimeS": 0.25
+    },
+    "shiftTimeS": {
+      "auto": 0.35,
+      "manual": 0.35
+    },
+    "shiftTorqueFactor": {
+      "auto": 0.45,
+      "manual": 0
+    }
+  },
+  "engine": {
+    "inertiaPerLitre": 0.075,
+    "frictionNmPerLitre": 6,
+    "frictionNmPerLitrePer1000Rpm": 3.2,
+    "stockBoostBar": 1.35,
+    "stockAfrAtPeak": 19.5,
+    "stockSmokeAfr": 17.0,
+    "stockInjectorHeadroom": 1.15,
+    "stockPumpHeadroom": 1.25,
+    "stockIntercoolerEff": 0.6,
+    "limiterCutRpm": 60
+  },
+  "turbo": {
+    "stock": {
+      "maxBoostBar": 1.6,
+      "flowForFull": 0.42,
+      "spoolTimeS": 0.55
+    },
+    "riseExponent": 1.4,
+    "fallTimeS": 0.25
+  },
+  "tires": {
+    "street": {
+      "muPeak": 0.92,
+      "slipPeak": 0.1,
+      "tempOptC": 45,
+      "tempRangeC": 70,
+      "massKg": 0
+    },
+    "drag_radial": {
+      "muPeak": 1.15,
+      "slipPeak": 0.12,
+      "tempOptC": 70,
+      "tempRangeC": 45,
+      "massKg": 0
+    },
+    "slick": {
+      "muPeak": 1.4,
+      "slipPeak": 0.14,
+      "tempOptC": 80,
+      "tempRangeC": 32,
+      "massKg": -10
+    },
+    "slideFalloff": 0.28,
+    "heatPerKw": 0.32,
+    "coolPerS": 0.05,
+    "minTempFactor": 0.7
+  },
+  "egt": {
+    "baseC": 160,
+    "richnessC": 9800,
+    "timingPerDegC": -9,
+    "waterMethC": 70,
+    "nitrousC": 40,
+    "warnC": 760,
+    "damageC": 850
+  }
+}

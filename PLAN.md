@@ -1,0 +1,165 @@
+# Drag Diesel: Build Plan (Phase 0 draft)
+
+Status: **draft for approval**. No game code yet.
+Source brief: `DIESEL_DRAG_PROMPT.md`. Setup: **iPhone 11 or newer** (you confirmed), iOS 26, Windows PC with no Mac, no 3D models yet.
+
+---
+
+## 1. Where I'd push back before we start
+
+| Brief says | Concern | Suggestion |
+|---|---|---|
+| Private URL with access protection, installed as a Home Screen PWA | The installed app has its **own cookie jar**, separate from Safari. A login wall (such as Cloudflare Access) has to be passed *inside* the installed app, and the service worker's asset download needs that cookie. When the session expires, updates fail until you log in again. | Plan on **Cloudflare Pages + Cloudflare Access** (free Zero Trust tier, one email allowed, one-time PIN login). Set a long session. All assets get cached on first launch, so the game keeps working offline after the session expires. I'll confirm the free tier limits in Phase 0 before recommending it for sure. |
+| Motion blur on the background, not on the cars | A full-screen velocity blur pass costs a lot on a phone with two cars and smoke. | Do it cheaply: blur the track, barriers, and crowd with a directional blur on their own layer (or a scrolling, stretched texture at speed), and draw the cars sharp on top. |
+| 60 fps with full smoke, HDRI, bloom, and shadows | Each part is fine alone. Together they need a firm budget on an iPhone 12. | Frame budget per system (below), automatic quality drop, and half-res smoke by default on A14 chips. |
+| Real cars with real brand names | Fine for a private, personal game. Using brand names and likenesses would be a problem if it is ever shared or sold. | Keep each car's display name and badge in `cars.json` so they can be renamed later without code changes. |
+| "Commit after each working step" | `C:\dragdgame` is not a git repo yet. | `git init` at the start of Phase 1, with `.gitignore` for `assets-raw/` and licensed GLBs. Licensed files must never go into a public remote. |
+| Web fonts | An offline PWA can't rely on Google Fonts at runtime. | Self-host the font files and precache them. |
+
+Nothing in the brief is impossible on iOS 26 Safari. The two parts most likely to fail are hosting/auth and the smoke + render budget. Both get checked early.
+
+---
+
+## 2. Folder structure
+
+```
+dragdgame/
+├─ PLAN.md  ASSETS.md  RISKS.md  README.md
+├─ data/                      # all tuning lives here, no magic numbers in code
+│  ├─ cars.json               # specs + source link per car, estimates labeled
+│  ├─ engines.json            # torque curves, redline, cylinders, firing order
+│  ├─ turbos.json  parts/*.json  ecu-maps.json
+│  ├─ rivals.json  crews.json  economy.json
+│  └─ tracks.json  quality-presets.json
+├─ assets-raw/                # YOU drop purchased files here (git-ignored)
+├─ assets/                    # cleaned GLB (Meshopt) + KTX2, HDRI, audio, flipbooks
+├─ tools/blender/             # Blender Python: clean, rename, scale, export, validate
+├─ tools/validate-model.ts    # checks node + material contract, lists what's missing
+├─ src/
+│  ├─ sim/                    # PURE TypeScript physics, no Three.js imports
+│  │  ├─ engine.ts turbo.ts fuel.ts gearbox.ts tire.ts chassis.ts aero.ts
+│  │  ├─ vehicle.ts           # composes the above, steps at 120 Hz
+│  │  ├─ driver.ts            # player input OR AI (reaction, shift accuracy)
+│  │  └─ race.ts              # tree, staging, timing, timeslip
+│  ├─ render/                 # Three.js: scene, car rig, cameras, smoke, track, post
+│  ├─ audio/                  # Web Audio graph, AudioWorklet synth, sample crossfade
+│  ├─ ui/                     # plain HTML/CSS screens + HUD
+│  ├─ game/                   # modes, career, economy, save model
+│  ├─ platform/               # interfaces: Storage, Audio session, Haptics, Lifecycle
+│  │  └─ web/                 # IndexedDB, audioSession, visibility (Capacitor later)
+│  └─ main.ts
+├─ tests/
+│  ├─ calibration.test.ts     # quarter-mile targets ±4%, tuned 1KD 12.6–13.2 s
+│  └─ sim/*.test.ts
+├─ public/  (manifest, icons, service worker)
+└─ vite.config.ts  tsconfig.json (strict)
+```
+
+Rule: `src/sim` cannot import from `render`, `audio`, or `ui`. A lint rule enforces this. Tests run the sim headless in Node with Vitest.
+
+---
+
+## 3. Architecture in one picture
+
+```
+Input (touch) ─┐
+AI driver ─────┼─► Sim @120 Hz fixed step (pure TS) ─► SimState snapshot
+               │        engine → turbo → fuel/AFR → gearbox → tires → chassis
+               │                                   │
+               │          interpolated per frame   ▼
+               └──────────────────────  Render (Three.js, rAF)   Audio (rpm, load, boost, AFR)
+                                        Smoke (AFR, slip)        HUD (rpm, boost, EGT, speed)
+```
+
+The sim outputs the values that drive the signature features: **AFR → exhaust smoke density, wheel slip → tire smoke, turbo shaft speed → whistle, load → engine sound layer**. Smoke and sound come from the physics, not from scripted animations.
+
+---
+
+## 4. Phases (from the brief, broken into steps)
+
+### Phase 0: Plan and assets (now)
+- [x] Plan, folder structure, architecture (this file)
+- [x] UI design direction (section 6)
+- [x] Risk list draft (section 7)
+- [x] `data/cars.json`: all 12 cars with sources. Estimated fields are listed per car.
+- [x] `ASSETS.md`: model candidates (opened vs. not opened kept separate), audio, phone recording guide, hosting
+- [x] Hosting check: Cloudflare Pages + Access free tier confirmed (50 users, 1-month session, 25 MiB per file)
+- [x] `RISKS.md`
+- **Stop for approval**
+
+### Phase 1: Physics and race feel (gray boxes)
+1. Vite + TS strict + Vitest scaffold, git init, PWA shell, rotate screen, Tap to Start
+2. Sim core: torque curve × gears × final drive ÷ tire radius, drag, rolling resistance, drivetrain loss
+3. Turbo spool model (inertia, exhaust energy, rpm), fuel limit (injectors, pump, rail, map), AFR
+4. Tires: slip ratio, grip curve, temperature, weight transfer, 4x2 and 4x4
+5. Calibration tests → tune until the 6 stock targets are within ±4% and the tuned 1KD runs 12.6–13.2 s
+6. Race flow: burnout → stage → tree → launch/shift grading → nitrous → timeslip
+7. Controls (≥56 px, thumb zones), manual/auto shifting, gauges, dev overlay
+8. Two blockouts labeled **PLACEHOLDER**, side camera that pulls back with speed
+- Done when racing feels good with gray boxes. Tested in Playwright WebKit at iPhone landscape size, then on your phone.
+
+### Phase 2: One perfect race (sets the quality bar)
+Real Fortuner 1st gen and Montero Sport 2nd gen models through the Blender pipeline. Clearcoat paint with flake, night-strip HDRI, ACES/AgX, contact shadow, headlight-only bloom, suspension squat/pitch/idle shake, physics-driven smoke (flipbook, lit, half-res option), full engine/turbo audio, one complete track. **Blocked on you choosing and supplying models.**
+
+### Phase 3: Garage and tuning
+Orbit/pinch garage, every performance part in JSON, ECU easy + pro mode, 3 saved maps, dyno with before/after overlay, damage warnings and repairs, visual parts (only where the model supports them cleanly), paint/wraps/decals, IndexedDB saves with export/import.
+
+### Phase 4: Career
+5 crews × (4 racers + boss) with real builds and skill stats, Taglish lines, economy (first meaningful upgrade within 3 races), "why you lost" breakdown, Quick Race, Test and Tune, daily challenge.
+
+### Phase 5: Roster and polish
+Remaining 10 cars (data + model only), sunset strip and other tracks, download-on-unlock caching with a progress bar, performance pass, balance.
+
+---
+
+## 5. Performance budget (iPhone 11 / A13 at Medium quality, 60 fps = 16.6 ms)
+
+| System | Budget | Notes |
+|---|---|---|
+| Sim (120 Hz, 2 cars) | ≤ 1.0 ms | 2 sim steps per frame, plain math |
+| Render: cars + track | ≤ 7 ms | ≤ 70k tris/car in a race on iPhone 11 (100k on High), KTX2 (ASTC), ≤ 120 draw calls, contact-shadow plane instead of a shadow map |
+| Smoke | ≤ 3 ms | pooled particles, soft particles, half-res by default on iPhone 11 |
+| Post (tone map + bloom + bg blur) | ≤ 2.5 ms | bloom only on emissive lights layer |
+| Audio | audio thread | AudioWorklet, not on the main thread |
+| Headroom | ~3 ms | auto-lower quality after 3 s below target |
+
+Download: first load ≤ 100 MB (2 cars ~15–25 MB each, 1 HDRI, 1 track, core audio). Other cars download on unlock.
+
+---
+
+## 6. UI design direction
+
+Generated with ui-ux-pro-max (style match: HUD/telemetry, immersive). I adjusted its output to fit the brief: it suggested neon glow, a blue accent, and monospace type, which conflicts with "no generic neon" and "clean condensed type".
+
+- **Surfaces:** carbon black `#0B0B10`, panel `#16161B` with a subtle carbon-weave texture, 1 px hairline borders `#2A2A31`
+- **One accent:** diesel amber `#FFB020` (turbo glow, active state, primary button). Red `#EF4444` only for warnings, red light, and damage. Green only on the tree and "perfect shift".
+- **Type:** Barlow Condensed (numbers, headings, gauges, use tabular figures) + Barlow (labels). Self-hosted.
+- **Layout:** landscape only, car centered as the hero, panels at the left/right edges inside safe areas. Race HUD: gauges bottom center, gas/nitrous at bottom right, brake/shift at bottom left. All targets ≥ 56 px with ≥ 8 px gaps.
+- **Icons:** custom SVG line icons (Lucide-style stroke), no emoji
+- **Motion:** 150–300 ms UI transitions, no decorative scanning or blinking. Numbers count up on the timeslip and dyno.
+- **Accessibility:** text contrast 4.5:1, shift grade shown as text + color (not color alone), reduced-motion respected for UI (not for the race camera)
+
+---
+
+## 7. Risk list (draft → `RISKS.md` once approved)
+
+| # | Risk | Impact | Mitigation |
+|---|---|---|---|
+| 1 | No suitable models exist for some cars (e.g. Montero Sport 2nd gen, Patrol Y61 at good quality) | Car can't ship looking real | ASSETS.md flags gaps early. Fallback: commission one or buy a close model and modify it in Blender. |
+| 2 | Model licenses forbid web use or require protection | Legal / can't host | Check every license in ASSETS.md (look for "editorial", "no real-time", "no redistribution") |
+| 3 | Auth wall + PWA storage separation on iOS | Can't install or update | Test the install flow on your phone in Phase 1, before real assets exist |
+| 4 | Smoke cost on A14/A15 | Under 50 fps | Half-res smoke target, particle cap per quality preset, auto-downgrade |
+| 5 | Calibration: missing gear ratios or weights | Times off | Label estimates and fit the unknowns to the real ¼-mile targets in tests |
+| 6 | iOS audio quirks (interruptions, silent switch, worklet suspension) | Silent game | Platform audio interface, resume on `visibilitychange`, `audioSession.type = "playback"` |
+| 7 | WebGL context loss / memory pressure kills the tab | Lost progress | Save on every state change (IndexedDB), rebuild the scene on `webglcontextrestored` |
+| 8 | Safari evicts data | Lost save | `storage.persist()`, export reminders, save file export |
+| 9 | Synthesized diesel sound sounds fake | Personality falls flat | Record real SUVs on your phone (guide in ASSETS.md), use synthesis as fallback and for layers |
+| 10 | Scope (12 cars × visual parts) | Never done | Data-driven cars, parts shown only where the model supports them, phase gates |
+
+---
+
+## 8. Phase 0 decisions needed (see ASSETS.md and RISKS.md)
+
+1. **Montero Sport 2nd gen has no usable model.** Use the 3rd-gen Montero Sport as the Phase 2 second car, or keep looking (check the CGTrader listing yourself)?
+2. **Pick the Fortuner 1st gen model** (my pick: ASSETS.md 1A, free) and download it into `assets-raw/fortuner_1kd/`.
+3. Approve Phase 0, and I start Phase 1 (gray boxes, physics, race flow) and run `git init`.

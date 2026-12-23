@@ -1,0 +1,34 @@
+{
+  "_note": "Real reference: 1KD Fortuner with a bigger F55V turbo, front-mount intercooler, water/methanol, nitrous, custom tune, seats removed. 373 hp / 819 Nm at the wheels, 12.9 s. The game build must run 12.6-13.2 s. These tune values are the sum of what those parts do; Phase 3 parts JSON will produce them.",
+  "car": "fortuner_1kd",
+  "tune": {
+    "boostTargetBar": 2.4,
+    "fuelScale": 2.0,
+    "smokeLimiterAfr": 16,
+    "torqueLimiterNm": 2000,
+    "timingDeg": 4,
+    "railPressureScale": 1.3,
+    "turbo": {
+      "maxBoostBar": 2.6,
+      "flowForFull": 0.62,
+      "spoolTimeS": 0.8
+    },
+    "intercoolerEff": 0.85,
+    "injectorScale": 1.7,
+    "pumpScale": 1.6,
+    "exhaustFlow": 1.25,
+    "nitrousKw": 60,
+    "nitrousBottleKg": 4.5,
+    "waterMeth": true,
+    "massDeltaKg": -110,
+    "tireType": "drag_radial",
+    "converterStallRpm": 2800,
+    "autoShiftRpm": 4300,
+    "revLimitRpm": 4600
+  },
+  "pass": {
+    "brakeBoostS": 2.0,
+    "nitrous": true,
+    "warmTires": true
+  }
+}
