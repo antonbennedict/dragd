@@ -112,8 +112,20 @@ The sim outputs the values that drive the signature features: **AFR → exhaust 
 - [ ] KTX2 textures (needs KTX-Software `toktx` installed; WebP until then)
 - [ ] Your verdict on iPhone: "looks real" or what still looks fake
 
-### Phase 3: Garage and tuning
-Orbit/pinch garage, every performance part in JSON, ECU easy + pro mode, 3 saved maps, dyno with before/after overlay, damage warnings and repairs, visual parts (only where the model supports them cleanly), paint/wraps/decals, IndexedDB saves with export/import.
+### Phase 3: Garage and tuning: BUILT (started at your go-ahead before the Phase 2 look check)
+- [x] `data/parts.json`: 35 parts in 8 groups, 2 to 5 levels each, every level changes the sim; auto-only converter, manual-only clutch, DPF delete only on DPF cars
+- [x] Compiler `src/sim/build.ts`: parts + ECU map + part health → the Tune the sim runs (pure, tested)
+- [x] ECU easy mode (Stock, Stage 1–3, with required parts; Stage 3 fitted to your hardware) and pro mode (9 sliders); 3 saved maps per car
+- [x] Dyno: animated pull, power/torque at the wheels, before/after overlay, boost, EGT, AFR strips
+- [x] Hardware ratings and stress per component (turbo, injectors, head gasket, pistons/rods, clutch/converter, transmission): OK → Close → Over; wear only when Over, then it breaks with a real effect; repairs cost cash
+- [x] Before you buy: power, torque, weight, estimated 1/4 and any new warnings
+- [x] Studio garage, drag to orbit, pinch to zoom, camera moves to the part
+- [x] Looks: paint (gloss/metallic/pearl/matte), two-tone, 3 wraps, door number, fictional sponsor stickers, rim colour, tint, headlight colour, ride height (coilovers), camber, exhaust exit (rear / side / hood stack, smoke follows it)
+- [x] Visible parts checked on the Fortuner: front-mount intercooler, roll cage, side exit, hood stack. Left out for this model (no clean parts): bumpers, hood scoop, grille, skirts, roof rack, spoiler, wheel size, tyre width
+- [x] Exhaust, turbo and intake parts change the engine sound; free-rev button in the garage
+- [x] Save v2 (cash, per-car builds, looks), migrates v1; export/import; placeholder payouts (Phase 4 balances them)
+- [x] Tests: reference 1KD build made of real parts (375 whp, 12.70 s, nothing over its limits), easy maps never past the warning line on all 12 cars, maxed builds 10–11 s, wear → break → slower
+- [ ] Your iPhone test of the garage
 
 ### Phase 4: Career
 5 crews × (4 racers + boss) with real builds and skill stats, Taglish lines, economy (first meaningful upgrade within 3 races), "why you lost" breakdown, Quick Race, Test and Tune, daily challenge.

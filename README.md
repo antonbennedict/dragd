@@ -11,6 +11,9 @@ Diesel SUV drag racing for iPhone (Home Screen web app). Three.js + TypeScript +
 | `npm run dev` | Local dev server (desktop browser; keyboard controls) |
 | `npm run phone` | Build and serve over **HTTPS** on your Wi-Fi for iPhone testing |
 | `npm run shots` | Play one race in mobile WebKit and save screenshots (needs `npx vite preview` running) |
+| `node tools/shots/garage.mjs` | Walk through the garage in mobile WebKit and save screenshots |
+| `node tools/shots/fitment.mjs` | Close-ups of intercooler, cage, side exit and hood stack on the model |
+| `npm run report` | Print power, ET and component stress for stock, Stage 1–3, the reference build and a maxed build (`CAR=<id>` for another car) |
 
 Keyboard (desktop): **W/↑** gas, **S/↓** brake (line-lock in the burnout), **E/Space/→** shift up, **Q/←** shift down, **N** nitrous.
 
@@ -26,9 +29,21 @@ HTTPS matters: on a plain `http://` LAN address Safari turns off the AudioWorkle
 
 Not testable yet without real hosting: Add to Home Screen + offline play. The service worker needs a trusted certificate. That comes with the Cloudflare setup when you say deploy.
 
+## Garage (Phase 3)
+
+Menu → **Garage**. Tabs:
+
+- **Parts**: pick a group, a part, then a level. Before you buy you see power, torque, weight, estimated 1/4 and any new warnings. Owned levels can be swapped back for free.
+- **ECU**: three maps per car. Easy mode is Stock or Stage 1–3 (Stage 2 and 3 need parts) and never pushes a part past its warning line. Pro mode gives you every slider, including past the limits.
+- **Dyno**: run a pull on any map, with or without nitrous. Gray is the previous pull (or the stock car), amber is this one.
+- **Look**: paint, two-tone, wrap, number and stickers, rim colour, ride height and camber, tint and headlights, exhaust exit. Preview is free; **Apply** charges for what changed.
+- **Service**: health of the six components and what is stressing them. Only parts marked **Over** wear, once per run, and repairs cost cash.
+
+Hold **Rev** to free-rev the engine. For testing, set **Parts: Free (testing)** in the menu so nothing costs cash. Tuning values live in `data/parts.json`, `data/looks.json` and `data/economy.json`.
+
 ## Car models
 
-Raw downloads go in `assets-raw/<car_id>/` (git-ignored). Each car has an entry in `data/models.json`: source file, triangle budgets, paint, and a map from the model's material names to the contract names (`paint`, `glass`, `chrome`, `plastic`, `rubber`, `rim`, `light`...). Then:
+Raw downloads go in `assets-raw/<car_id>/` (git-ignored). Each car has an entry in `data/models.json`: source file, triangle budgets, paint, a map from the model's material names to the contract names (`paint`, `glass`, `chrome`, `plastic`, `rubber`, `rim`, `light`...), and `supports`: the looks and visible parts that were checked on that model (run `tools/shots/fitment.mjs` and look before adding one). Then:
 
 ```
 set BLENDER="C:\Program Files\Blender Foundation\Blender 5.0\blender.exe"
