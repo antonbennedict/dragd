@@ -1,0 +1,1266 @@
+{
+  "_note": "Career: 5 crews of 4 racers and a boss. Fictional people, shops and crews only. Builds are real parts (data/parts.json) and an ECU map, compiled exactly like the player's. Skill is the only thing the AI has: no rubber banding, no fake speed. 'tier' = bosses beaten; it caps part levels and ECU stages the player can buy.",
+  "starterCar": "fortuner_1kd",
+  "tiers": [
+    {
+      "maxPartLevel": 1,
+      "maxStage": 1,
+      "pro": false
+    },
+    {
+      "maxPartLevel": 2,
+      "maxStage": 2,
+      "pro": true
+    },
+    {
+      "maxPartLevel": 3,
+      "maxStage": 3,
+      "pro": true
+    },
+    {
+      "maxPartLevel": 4,
+      "maxStage": 3,
+      "pro": true
+    },
+    {
+      "maxPartLevel": 4,
+      "maxStage": 3,
+      "pro": true
+    },
+    {
+      "maxPartLevel": 4,
+      "maxStage": 3,
+      "pro": true
+    }
+  ],
+  "cars": {
+    "fortuner_1kd": {
+      "price": 0,
+      "unlockedBy": null
+    },
+    "montero_4d56": {
+      "price": 120000,
+      "unlockedBy": null
+    },
+    "patrol_y61_zd30": {
+      "price": 90000,
+      "unlockedBy": null
+    },
+    "montero_4n15": {
+      "price": 380000,
+      "unlockedBy": "street"
+    },
+    "terra_yd25": {
+      "price": 400000,
+      "unlockedBy": "street"
+    },
+    "fortuner_1gd": {
+      "price": 450000,
+      "unlockedBy": "street"
+    },
+    "mux_4jj3": {
+      "price": 460000,
+      "unlockedBy": "street"
+    },
+    "santafe_22": {
+      "price": 520000,
+      "unlockedBy": "provincial"
+    },
+    "everest_biturbo": {
+      "price": 600000,
+      "unlockedBy": "provincial"
+    },
+    "trailblazer_28": {
+      "price": 560000,
+      "unlockedBy": "provincial"
+    },
+    "everest_v6": {
+      "price": 950000,
+      "unlockedBy": "shop"
+    },
+    "lc300_f33a": {
+      "price": 1600000,
+      "unlockedBy": "pro"
+    }
+  },
+  "crews": [
+    {
+      "id": "street",
+      "name": "Street",
+      "blurb": "Gasolinahan meet-ups after midnight. Mostly stock, mostly talk.",
+      "win": 15000,
+      "racers": [
+        {
+          "id": "jun_kalaw",
+          "name": "Jun \"Tambay\" Kalaw",
+          "car": "patrol_y61_zd30",
+          "paint": "#4b5238",
+          "number": 3,
+          "build": {
+            "parts": {},
+            "stage": 0
+          },
+          "skill": {
+            "reactionMeanS": 0.58,
+            "reactionSdS": 0.08,
+            "shiftErrorRpm": 320,
+            "brakeBoost": false,
+            "burnoutQuality": 0.5,
+            "pedalSkill": 0.3,
+            "redLightChance": 0.06
+          },
+          "lines": {
+            "before": "Mabigat 'to pero matibay. Tara, karera tayo.",
+            "win": "Uwi ka na, pare. Next time na lang.",
+            "lose": "Swerte mo lang 'yan. Rematch tayo."
+          }
+        },
+        {
+          "id": "mimi_pascual",
+          "name": "Mylene \"Mimi\" Pascual",
+          "car": "montero_4d56",
+          "paint": "#e9eaec",
+          "number": 21,
+          "build": {
+            "parts": {
+              "intake": 1
+            },
+            "stage": 0
+          },
+          "skill": {
+            "reactionMeanS": 0.52,
+            "reactionSdS": 0.07,
+            "shiftErrorRpm": 250,
+            "brakeBoost": false,
+            "burnoutQuality": 0.7,
+            "pedalSkill": 0.5,
+            "redLightChance": 0.05
+          },
+          "lines": {
+            "before": "Pang-grocery lang daw 'to? Tingnan natin.",
+            "win": "Grocery pala ha. Bili ka na lang ng tune.",
+            "lose": "Sige na, ikaw na. Pero babalikan kita."
+          }
+        },
+        {
+          "id": "carla_dimaculangan",
+          "name": "Carla Dimaculangan",
+          "car": "fortuner_1kd",
+          "paint": "#121316",
+          "number": 8,
+          "build": {
+            "parts": {
+              "intake": 1,
+              "tires": 0
+            },
+            "stage": 1
+          },
+          "skill": {
+            "reactionMeanS": 0.48,
+            "reactionSdS": 0.05,
+            "shiftErrorRpm": 180,
+            "brakeBoost": true,
+            "burnoutQuality": 0.85,
+            "pedalSkill": 0.7,
+            "redLightChance": 0.03
+          },
+          "lines": {
+            "before": "Remap lang 'to, pero 'di ka aabot.",
+            "win": "Ayan, usok lang nakita mo.",
+            "lose": "Okay ka ah. Tune mo pa 'yan, laban ulit tayo."
+          }
+        },
+        {
+          "id": "rodel_bautista",
+          "name": "Rodel \"Kuliglig\" Bautista",
+          "car": "montero_4d56",
+          "paint": "#b3141b",
+          "number": 44,
+          "build": {
+            "parts": {
+              "intake": 1,
+              "downpipe": 1,
+              "exhaust": 1
+            },
+            "stage": 1
+          },
+          "skill": {
+            "reactionMeanS": 0.46,
+            "reactionSdS": 0.05,
+            "shiftErrorRpm": 150,
+            "brakeBoost": true,
+            "burnoutQuality": 0.85,
+            "pedalSkill": 0.7,
+            "redLightChance": 0.04
+          },
+          "lines": {
+            "before": "Maingay lang 'to? Oo. Mabilis din.",
+            "win": "Narinig mo 'yung tambutso ko? Ayun na 'yon.",
+            "lose": "Ingay lang pala ako. Sige, ikaw na."
+          }
+        }
+      ],
+      "boss": {
+        "id": "boyet_salonga",
+        "name": "Boyet \"Usok\" Salonga",
+        "car": "fortuner_1kd",
+        "paint": "#6e0f14",
+        "number": 1,
+        "build": {
+          "parts": {
+            "intake": 1,
+            "intercooler": 1,
+            "downpipe": 1,
+            "exhaust": 1,
+            "tires": 1,
+            "seats": 1
+          },
+          "stage": 1
+        },
+        "skill": {
+          "reactionMeanS": 0.44,
+          "reactionSdS": 0.04,
+          "shiftErrorRpm": 120,
+          "brakeBoost": true,
+          "burnoutQuality": 0.9,
+          "pedalSkill": 0.8,
+          "redLightChance": 0.03
+        },
+        "lines": {
+          "before": "Ready ka na bang kainin usok ko?",
+          "win": "Ganyan talaga pag tama ang tono, boss.",
+          "lose": "Teka, teka. Anong tono niyan?"
+        },
+        "unlockText": "Street cars on sale, level 2 parts, Stage 2 and pro maps."
+      }
+    },
+    {
+      "id": "provincial",
+      "name": "Provincial",
+      "blurb": "Fiesta drag days on closed provincial roads. Real tunes, real crowds.",
+      "win": 60000,
+      "racers": [
+        {
+          "id": "ana_villareal",
+          "name": "Ana Villareal",
+          "car": "fortuner_1gd",
+          "paint": "#e9eaec",
+          "number": 12,
+          "build": {
+            "parts": {
+              "intake": 2,
+              "intercooler": 1,
+              "downpipe": 1
+            },
+            "stage": 2
+          },
+          "skill": {
+            "reactionMeanS": 0.45,
+            "reactionSdS": 0.05,
+            "shiftErrorRpm": 140,
+            "brakeBoost": true,
+            "burnoutQuality": 0.85,
+            "pedalSkill": 0.75,
+            "redLightChance": 0.03
+          },
+          "lines": {
+            "before": "Galing pa 'kong Lipa. Sana sulit biyahe ko.",
+            "win": "Sulit nga. Salamat sa pamasahe.",
+            "lose": "Sayang gasolina ko. Next fiesta ulit."
+          }
+        },
+        {
+          "id": "tonyo_magsino",
+          "name": "Tonyo Magsino",
+          "car": "mux_4jj3",
+          "paint": "#1a2a4f",
+          "number": 5,
+          "build": {
+            "parts": {
+              "intake": 2,
+              "intercooler": 1,
+              "downpipe": 1,
+              "exhaust": 1,
+              "tires": 1
+            },
+            "stage": 2
+          },
+          "skill": {
+            "reactionMeanS": 0.44,
+            "reactionSdS": 0.05,
+            "shiftErrorRpm": 130,
+            "brakeBoost": true,
+            "burnoutQuality": 0.85,
+            "pedalSkill": 0.75,
+            "redLightChance": 0.03
+          },
+          "lines": {
+            "before": "Tatlong litro 'to, iho. Malayo pa lalakbayin mo.",
+            "win": "Torque, iho. Hindi 'yan nabibili sa Lazada.",
+            "lose": "Aba, may ibubuga ka pala."
+          }
+        },
+        {
+          "id": "bea_soriano",
+          "name": "Bea Soriano",
+          "car": "trailblazer_28",
+          "paint": "#e89a12",
+          "number": 9,
+          "build": {
+            "parts": {
+              "intake": 2,
+              "turbo": 1,
+              "intercooler": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "injectors": 1,
+              "pump": 1,
+              "tires": 1,
+              "seats": 2,
+              "lsd": 1,
+              "tractionBars": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.42,
+            "reactionSdS": 0.04,
+            "shiftErrorRpm": 110,
+            "brakeBoost": true,
+            "burnoutQuality": 0.9,
+            "pedalSkill": 0.85,
+            "redLightChance": 0.03
+          },
+          "lines": {
+            "before": "Torque monster daw 'to. Ikaw ang huhusga.",
+            "win": "Hatol: talo ka.",
+            "lose": "Okay, ikaw ang hari ngayon. Ngayon lang."
+          }
+        },
+        {
+          "id": "jhun_delarosa",
+          "name": "Jhun-Jhun dela Rosa",
+          "car": "montero_4n15",
+          "paint": "#0f5c63",
+          "number": 77,
+          "build": {
+            "parts": {
+              "intake": 2,
+              "turbo": 1,
+              "intercooler": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "injectors": 1,
+              "pump": 1,
+              "tires": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.43,
+            "reactionSdS": 0.04,
+            "shiftErrorRpm": 120,
+            "brakeBoost": true,
+            "burnoutQuality": 0.9,
+            "pedalSkill": 0.8,
+            "redLightChance": 0.04
+          },
+          "lines": {
+            "before": "Hybrid turbo, boss. Huwag kang kukurap.",
+            "win": "Kumurap ka yata.",
+            "lose": "Lag pa 'yung turbo ko eh. Rematch!"
+          }
+        }
+      ],
+      "boss": {
+        "id": "nestor_ilagan",
+        "name": "Kapitan Nestor Ilagan",
+        "car": "everest_biturbo",
+        "paint": "#4a4e54",
+        "number": 2,
+        "build": {
+          "parts": {
+            "intake": 2,
+            "turbo": 2,
+            "intercooler": 2,
+            "chargePipes": 1,
+            "downpipe": 1,
+            "exhaust": 2,
+            "injectors": 2,
+            "pump": 2,
+            "dpfDelete": 1,
+            "tires": 1,
+            "seats": 2,
+            "converter": 1,
+            "lsd": 1,
+            "tractionBars": 1,
+            "nitrous": 1
+          },
+          "stage": 3
+        },
+        "skill": {
+          "reactionMeanS": 0.41,
+          "reactionSdS": 0.04,
+          "shiftErrorRpm": 100,
+          "brakeBoost": true,
+          "burnoutQuality": 0.9,
+          "pedalSkill": 0.85,
+          "redLightChance": 0.02
+        },
+        "lines": {
+          "before": "Barangay ko 'to. Dito, ako ang batas.",
+          "win": "Sabi ko sa 'yo. Ako ang batas.",
+          "lose": "Sige, ikaw na ang bagong kapitan ng strip."
+        },
+        "unlockText": "Mid cars on sale, level 3 parts and Stage 3."
+      }
+    },
+    {
+      "id": "shop",
+      "name": "Shop Wars",
+      "blurb": "Tuning shops racing their demo cars for bragging rights and customers.",
+      "win": 180000,
+      "racers": [
+        {
+          "id": "turbo_tambayan",
+          "name": "Ringo Abad (Turbo Tambayan)",
+          "car": "trailblazer_28",
+          "paint": "#1f4fbf",
+          "number": 27,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 2,
+              "intercooler": 3,
+              "chargePipes": 1,
+              "manifold": 2,
+              "injectors": 3,
+              "pump": 3,
+              "liftPump": 1,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "headStuds": 2,
+              "rods": 1,
+              "converter": 2,
+              "gearbox": 2,
+              "tires": 1,
+              "seats": 3,
+              "nitrous": 1,
+              "lsd": 1,
+              "tractionBars": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.39,
+            "reactionSdS": 0.035,
+            "shiftErrorRpm": 70,
+            "brakeBoost": true,
+            "burnoutQuality": 0.95,
+            "pedalSkill": 0.9,
+            "redLightChance": 0.03
+          },
+          "lines": {
+            "before": "Tambayan lang daw kami. Tambay ka rin pag natalo.",
+            "win": "Tara, tambay ka muna dito.",
+            "lose": "Hindi kami tambay, nag-iisip lang. Babalik kami."
+          }
+        },
+        {
+          "id": "bigat_ms",
+          "name": "Leni Sarmiento (Bigat Motorsport)",
+          "car": "everest_biturbo",
+          "paint": "#e9eaec",
+          "number": 31,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 3,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 3,
+              "pump": 3,
+              "liftPump": 1,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "headStuds": 2,
+              "rods": 1,
+              "pistons": 1,
+              "waterMeth": 1,
+              "nitrous": 2,
+              "converter": 2,
+              "gearbox": 2,
+              "tires": 1,
+              "seats": 3,
+              "tractionBars": 1,
+              "lsd": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.38,
+            "reactionSdS": 0.03,
+            "shiftErrorRpm": 60,
+            "brakeBoost": true,
+            "burnoutQuality": 0.95,
+            "pedalSkill": 0.9,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "Dalawang litro lang. Pero dalawang turbo.",
+            "win": "Dalawa laban sa isa. Hindi patas, alam ko.",
+            "lose": "Galing. Gusto mo ng trabaho sa shop?"
+          }
+        },
+        {
+          "id": "kalye_lab",
+          "name": "Migs Ocampo (Kalye Diesel Lab)",
+          "car": "fortuner_1gd",
+          "paint": "#121316",
+          "number": 14,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 2,
+              "intercooler": 2,
+              "chargePipes": 1,
+              "manifold": 1,
+              "injectors": 2,
+              "pump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 1,
+              "converter": 2,
+              "gearbox": 1,
+              "tires": 1,
+              "seats": 2
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.4,
+            "reactionSdS": 0.04,
+            "shiftErrorRpm": 90,
+            "brakeBoost": true,
+            "burnoutQuality": 0.95,
+            "pedalSkill": 0.85,
+            "redLightChance": 0.03
+          },
+          "lines": {
+            "before": "Demo car namin 'to. Libre ang tono kung manalo ka.",
+            "win": "Walk-in ka na lang sa shop, may discount ka.",
+            "lose": "O sige, libre na tono mo. Joke lang."
+          }
+        },
+        {
+          "id": "usokwerks",
+          "name": "Dex Manalo (Usokwerks)",
+          "car": "fortuner_1kd",
+          "paint": "#e89a12",
+          "number": 99,
+          "build": {
+            "parts": {
+              "intake": 2,
+              "turbo": 2,
+              "intercooler": 2,
+              "chargePipes": 1,
+              "manifold": 1,
+              "injectors": 2,
+              "pump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "egrDelete": 1,
+              "headStuds": 2,
+              "rods": 1,
+              "valveSprings": 1,
+              "waterMeth": 1,
+              "nitrous": 2,
+              "converter": 2,
+              "gearbox": 2,
+              "tires": 1,
+              "seats": 2
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.4,
+            "reactionSdS": 0.035,
+            "shiftErrorRpm": 80,
+            "brakeBoost": true,
+            "burnoutQuality": 0.95,
+            "pedalSkill": 0.9,
+            "redLightChance": 0.03
+          },
+          "lines": {
+            "before": "Lumang 1KD, bagong tricks. Usok muna bago ka.",
+            "win": "Usok muna, sabi ko.",
+            "lose": "Lumang trick pala 'yung akin. Balik-shop ako."
+          }
+        }
+      ],
+      "boss": {
+        "id": "dodong_navarro",
+        "name": "Dodong Navarro (Navarro Diesel Works)",
+        "car": "mux_4jj3",
+        "paint": "#6e0f14",
+        "number": 4,
+        "build": {
+          "parts": {
+            "intake": 3,
+            "turbo": 3,
+            "intercooler": 3,
+            "chargePipes": 2,
+            "manifold": 2,
+            "injectors": 3,
+            "pump": 3,
+            "liftPump": 2,
+            "downpipe": 1,
+            "exhaust": 2,
+            "dpfDelete": 1,
+            "egrDelete": 1,
+            "headStuds": 2,
+            "pistons": 2,
+            "rods": 2,
+            "camshaft": 1,
+            "valveSprings": 1,
+            "waterMeth": 1,
+            "nitrous": 2,
+            "converter": 3,
+            "gearbox": 3,
+            "finalDrive": 1,
+            "suspension": 2,
+            "tractionBars": 1,
+            "tires": 1,
+            "seats": 3,
+            "hood": 1,
+            "battery": 1
+          },
+          "stage": 3
+        },
+        "skill": {
+          "reactionMeanS": 0.37,
+          "reactionSdS": 0.03,
+          "shiftErrorRpm": 50,
+          "brakeBoost": true,
+          "burnoutQuality": 1,
+          "pedalSkill": 0.95,
+          "redLightChance": 0.02
+        },
+        "lines": {
+          "before": "Tatlumpung taon na 'kong nagtotono. Ikaw?",
+          "win": "Tatlumpung taon, iho. Tatlumpung taon.",
+          "lose": "Ngayon lang may nakatalo sa demo ko. Saludo ako."
+        },
+        "unlockText": "Everest V6 on sale, every part level."
+      }
+    },
+    {
+      "id": "pro",
+      "name": "Pro Diesel",
+      "blurb": "Sanctioned pro class at the national strip. Slicks, cages, timing chips.",
+      "win": 250000,
+      "racers": [
+        {
+          "id": "joy_alcantara",
+          "name": "Joy Alcantara",
+          "car": "everest_v6",
+          "paint": "#121316",
+          "number": 6,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 3,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 3,
+              "pump": 3,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "headStuds": 2,
+              "pistons": 2,
+              "rods": 2,
+              "waterMeth": 1,
+              "nitrous": 2,
+              "converter": 3,
+              "gearbox": 3,
+              "tires": 2,
+              "seats": 3,
+              "cage": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.35,
+            "reactionSdS": 0.03,
+            "shiftErrorRpm": 40,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 0.95,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "V6 'to. Anim na dahilan para matalo ka.",
+            "win": "Bilangin mo: isa, dalawa, tatlo, apat, lima, anim.",
+            "lose": "Anim na dahilan, wala pa ring sapat."
+          }
+        },
+        {
+          "id": "paolo_reyes",
+          "name": "Paolo Reyes",
+          "car": "fortuner_1gd",
+          "paint": "#1f4fbf",
+          "number": 16,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 3,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 3,
+              "pump": 3,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 2,
+              "pistons": 2,
+              "rods": 2,
+              "valveSprings": 1,
+              "waterMeth": 1,
+              "nitrous": 3,
+              "converter": 3,
+              "gearbox": 3,
+              "suspension": 2,
+              "tractionBars": 1,
+              "tires": 2,
+              "seats": 3,
+              "cage": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.36,
+            "reactionSdS": 0.03,
+            "shiftErrorRpm": 45,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 0.95,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "Pro class na 'to. Walang palusot dito.",
+            "win": "Sabi ko, walang palusot.",
+            "lose": "Wala nga. Tanggap ko."
+          }
+        },
+        {
+          "id": "ramon_tiu",
+          "name": "Ramon Tiu",
+          "car": "trailblazer_28",
+          "paint": "#b8a688",
+          "number": 52,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 4,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 4,
+              "pump": 4,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 3,
+              "pistons": 2,
+              "rods": 2,
+              "camshaft": 1,
+              "valveSprings": 2,
+              "waterMeth": 1,
+              "nitrous": 3,
+              "converter": 3,
+              "gearbox": 3,
+              "finalDrive": 1,
+              "suspension": 2,
+              "tractionBars": 1,
+              "tires": 2,
+              "seats": 3,
+              "cage": 1,
+              "hood": 1,
+              "battery": 1,
+              "lsd": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.34,
+            "reactionSdS": 0.025,
+            "shiftErrorRpm": 35,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 0.95,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "Compound turbos. Dalawang hininga, isang suntok.",
+            "win": "Isang suntok lang talaga.",
+            "lose": "Nakaiwas ka sa suntok ko. Galing."
+          }
+        },
+        {
+          "id": "kat_lualhati",
+          "name": "Kat Lualhati",
+          "car": "everest_v6",
+          "paint": "#e89a12",
+          "number": 88,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 4,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 4,
+              "pump": 4,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 3,
+              "pistons": 2,
+              "rods": 2,
+              "camshaft": 1,
+              "valveSprings": 2,
+              "waterMeth": 1,
+              "nitrous": 2,
+              "converter": 3,
+              "gearbox": 3,
+              "finalDrive": 1,
+              "suspension": 2,
+              "tractionBars": 1,
+              "tires": 2,
+              "seats": 3,
+              "cage": 1,
+              "hood": 1,
+              "wheels": 1,
+              "battery": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.33,
+            "reactionSdS": 0.025,
+            "shiftErrorRpm": 30,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 1,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "Kalmado lang. Ang ilaw ang kalaban, hindi ikaw.",
+            "win": "Ilaw lang talaga ang kalaban ko.",
+            "lose": "Ikaw pala ang ilaw. Ang bilis mo."
+          }
+        }
+      ],
+      "boss": {
+        "id": "gerry_santillan",
+        "name": "Gerry \"Makina\" Santillan",
+        "car": "everest_v6",
+        "paint": "#4a4e54",
+        "number": 1,
+        "build": {
+          "parts": {
+            "intake": 3,
+            "turbo": 4,
+            "intercooler": 3,
+            "chargePipes": 2,
+            "manifold": 2,
+            "injectors": 4,
+            "pump": 4,
+            "liftPump": 2,
+            "downpipe": 1,
+            "exhaust": 2,
+            "dpfDelete": 1,
+            "egrDelete": 1,
+            "headStuds": 3,
+            "pistons": 2,
+            "rods": 2,
+            "camshaft": 2,
+            "valveSprings": 2,
+            "waterMeth": 1,
+            "nitrous": 3,
+            "converter": 3,
+            "gearbox": 3,
+            "gearRatios": 1,
+            "finalDrive": 1,
+            "lsd": 0,
+            "suspension": 2,
+            "tractionBars": 1,
+            "tires": 2,
+            "brakes": 1,
+            "seats": 3,
+            "cage": 1,
+            "hood": 1,
+            "wheels": 1,
+            "battery": 1
+          },
+          "stage": 3
+        },
+        "skill": {
+          "reactionMeanS": 0.32,
+          "reactionSdS": 0.02,
+          "shiftErrorRpm": 25,
+          "brakeBoost": true,
+          "burnoutQuality": 1,
+          "pedalSkill": 1,
+          "redLightChance": 0.01
+        },
+        "lines": {
+          "before": "Makina ang tawag nila sa 'kin. Hindi dahil sa sasakyan.",
+          "win": "Makina. Walang emosyon, puro oras.",
+          "lose": "May mas makina pala sa 'kin."
+        },
+        "unlockText": "Land Cruiser 300 on sale. The King of Diesel is waiting."
+      }
+    },
+    {
+      "id": "king",
+      "name": "King of Diesel",
+      "blurb": "Invitation only. The quickest diesel SUVs in the country, one night a year.",
+      "win": 400000,
+      "racers": [
+        {
+          "id": "ice_mendoza",
+          "name": "Ice Mendoza",
+          "car": "lc300_f33a",
+          "paint": "#e9eaec",
+          "number": 10,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 4,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 4,
+              "pump": 4,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 3,
+              "pistons": 2,
+              "rods": 2,
+              "camshaft": 1,
+              "valveSprings": 2,
+              "waterMeth": 1,
+              "nitrous": 2,
+              "converter": 3,
+              "gearbox": 3,
+              "suspension": 2,
+              "tractionBars": 1,
+              "tires": 2,
+              "seats": 3,
+              "cage": 1,
+              "hood": 1,
+              "battery": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.32,
+            "reactionSdS": 0.02,
+            "shiftErrorRpm": 25,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 1,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "Malamig lang ako. Ikaw, pawis ka na.",
+            "win": "Chill lang. Next year ulit.",
+            "lose": "Uy. Pinagpawisan ako doon."
+          }
+        },
+        {
+          "id": "berto_lim",
+          "name": "Berto Lim",
+          "car": "everest_v6",
+          "paint": "#0f5c63",
+          "number": 33,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 4,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 4,
+              "pump": 4,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 3,
+              "pistons": 2,
+              "rods": 2,
+              "camshaft": 2,
+              "valveSprings": 2,
+              "waterMeth": 1,
+              "nitrous": 4,
+              "converter": 3,
+              "gearbox": 3,
+              "gearRatios": 1,
+              "finalDrive": 2,
+              "suspension": 2,
+              "tractionBars": 1,
+              "tires": 2,
+              "brakes": 1,
+              "seats": 3,
+              "cage": 1,
+              "hood": 1,
+              "wheels": 1,
+              "battery": 1
+            },
+            "pro": {
+              "boostTargetBar": 3.6,
+              "fuelScale": 3.25,
+              "railPressureScale": 1.55,
+              "timingDeg": 5,
+              "torqueLimiterNm": 3000,
+              "smokeLimiterAfr": 16,
+              "revLimitRpm": 4500,
+              "launchRpm": 2200,
+              "autoShiftRpm": 4300
+            }
+          },
+          "skill": {
+            "reactionMeanS": 0.31,
+            "reactionSdS": 0.02,
+            "shiftErrorRpm": 20,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 1,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "Walang limitasyon ang tono ko. Pati ang pasensya ko, wala.",
+            "win": "Ayan, nawalan ka rin.",
+            "lose": "Sige. May limitasyon pala."
+          }
+        },
+        {
+          "id": "lorna_dizon",
+          "name": "Lorna Dizon",
+          "car": "lc300_f33a",
+          "paint": "#121316",
+          "number": 7,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 4,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 4,
+              "pump": 4,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 3,
+              "pistons": 2,
+              "rods": 2,
+              "camshaft": 2,
+              "valveSprings": 2,
+              "waterMeth": 1,
+              "nitrous": 4,
+              "converter": 3,
+              "gearbox": 3,
+              "gearRatios": 1,
+              "finalDrive": 1,
+              "suspension": 2,
+              "tractionBars": 1,
+              "tires": 2,
+              "brakes": 1,
+              "seats": 3,
+              "cage": 1,
+              "hood": 1,
+              "wheels": 1,
+              "battery": 1
+            },
+            "stage": 3
+          },
+          "skill": {
+            "reactionMeanS": 0.3,
+            "reactionSdS": 0.02,
+            "shiftErrorRpm": 20,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 1,
+            "redLightChance": 0.01
+          },
+          "lines": {
+            "before": "Tatlong taon na 'kong walang talo dito.",
+            "win": "Apat na taon na.",
+            "lose": "Tatlong taon. Tapos na pala."
+          }
+        },
+        {
+          "id": "chito_valdez",
+          "name": "Chito Valdez",
+          "car": "lc300_f33a",
+          "paint": "#6e0f14",
+          "number": 11,
+          "build": {
+            "parts": {
+              "intake": 3,
+              "turbo": 4,
+              "intercooler": 3,
+              "chargePipes": 2,
+              "manifold": 2,
+              "injectors": 4,
+              "pump": 4,
+              "liftPump": 2,
+              "downpipe": 1,
+              "exhaust": 2,
+              "dpfDelete": 1,
+              "egrDelete": 1,
+              "headStuds": 3,
+              "pistons": 2,
+              "rods": 2,
+              "camshaft": 2,
+              "valveSprings": 2,
+              "waterMeth": 1,
+              "nitrous": 5,
+              "converter": 3,
+              "gearbox": 3,
+              "gearRatios": 1,
+              "finalDrive": 1,
+              "suspension": 2,
+              "tractionBars": 1,
+              "tires": 2,
+              "brakes": 1,
+              "seats": 3,
+              "cage": 1,
+              "hood": 1,
+              "wheels": 1,
+              "battery": 1
+            },
+            "pro": {
+              "boostTargetBar": 3.5,
+              "fuelScale": 3.2,
+              "railPressureScale": 1.55,
+              "timingDeg": 5,
+              "torqueLimiterNm": 3000,
+              "smokeLimiterAfr": 16,
+              "revLimitRpm": 4500,
+              "launchRpm": 2200,
+              "autoShiftRpm": 4300
+            }
+          },
+          "skill": {
+            "reactionMeanS": 0.3,
+            "reactionSdS": 0.02,
+            "shiftErrorRpm": 18,
+            "brakeBoost": true,
+            "burnoutQuality": 1,
+            "pedalSkill": 1,
+            "redLightChance": 0.02
+          },
+          "lines": {
+            "before": "Pinakamatanda dito, pinakamabilis din.",
+            "win": "Edad lang 'yan. Bilis, hindi tumatanda.",
+            "lose": "Sige, retire na 'ko. Joke. Rematch."
+          }
+        }
+      ],
+      "boss": {
+        "id": "don_ricardo",
+        "name": "Don Ricardo \"Hari\" Velasco",
+        "car": "lc300_f33a",
+        "paint": "#e89a12",
+        "number": 1,
+        "build": {
+          "parts": {
+            "intake": 3,
+            "turbo": 4,
+            "intercooler": 3,
+            "chargePipes": 2,
+            "manifold": 2,
+            "injectors": 4,
+            "pump": 4,
+            "liftPump": 2,
+            "downpipe": 1,
+            "exhaust": 2,
+            "dpfDelete": 1,
+            "egrDelete": 1,
+            "headStuds": 3,
+            "pistons": 2,
+            "rods": 2,
+            "camshaft": 2,
+            "valveSprings": 2,
+            "waterMeth": 1,
+            "nitrous": 5,
+            "converter": 3,
+            "gearbox": 3,
+            "gearRatios": 1,
+            "finalDrive": 1,
+            "suspension": 2,
+            "tractionBars": 1,
+            "tires": 2,
+            "brakes": 1,
+            "seats": 3,
+            "cage": 1,
+            "hood": 1,
+            "wheels": 1,
+            "battery": 1
+          },
+          "pro": {
+            "boostTargetBar": 3.9,
+            "fuelScale": 3.4,
+            "railPressureScale": 1.6,
+            "timingDeg": 6,
+            "torqueLimiterNm": 3000,
+            "smokeLimiterAfr": 15.5,
+            "revLimitRpm": 4600,
+            "launchRpm": 2400,
+            "autoShiftRpm": 4400
+          }
+        },
+        "skill": {
+          "reactionMeanS": 0.29,
+          "reactionSdS": 0.02,
+          "shiftErrorRpm": 15,
+          "brakeBoost": true,
+          "burnoutQuality": 1,
+          "pedalSkill": 1,
+          "redLightChance": 0.01
+        },
+        "lines": {
+          "before": "Hari ng diesel. Hindi titulo, katotohanan.",
+          "win": "Bumalik ka pag handa ka na.",
+          "lose": "May bagong hari. Mabuhay ang hari."
+        },
+        "unlockText": "You are the King of Diesel."
+      }
+    }
+  ]
+}

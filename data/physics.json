@@ -110,7 +110,7 @@
       "massKg": 0
     },
     "slick": {
-      "muPeak": 1.4,
+      "muPeak": 1.8,
       "slipPeak": 0.14,
       "tempOptC": 80,
       "tempRangeC": 32,
