@@ -201,6 +201,56 @@ function boxLabel(brand: string, part: string, bg: string): THREE.CanvasTexture 
 }
 
 /** Builds the garage group. Lights are added by the caller (they belong with the environment). */
+/** Turntable top: brushed dark steel with a ring of fine grooves and the shop name around the rim. */
+function turntableTexture(): THREE.CanvasTexture {
+  const S = 1024;
+  const [c, g] = canvas(S, S);
+  g.fillStyle = '#1b1c20';
+  g.fillRect(0, 0, S, S);
+  for (let r = 40; r < S / 2; r += 3) {
+    g.strokeStyle = `rgba(255,255,255,${0.025 + 0.03 * Math.random()})`;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(S / 2, S / 2, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(255,176,32,0.55)';
+  g.lineWidth = 6;
+  g.beginPath();
+  g.arc(S / 2, S / 2, S * 0.44, 0, Math.PI * 2);
+  g.stroke();
+  g.font = '700 40px "Barlow Condensed", sans-serif';
+  g.fillStyle = 'rgba(244,244,246,0.55)';
+  g.textAlign = 'center';
+  const text = 'DRAG DIESEL  ·  TALYER NI JUAN  ·  DIESEL PERFORMANCE  ·  ';
+  const rad = S * 0.465;
+  for (let i = 0, n = text.length; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2;
+    g.save();
+    g.translate(S / 2 + Math.cos(a) * rad, S / 2 + Math.sin(a) * rad);
+    g.rotate(a + Math.PI / 2);
+    g.fillText(text[i % n]!, 0, 0);
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Soft amber light spill on the floor around the turntable ring (RingGeometry UVs run 0..1 across the square). */
+function ringGlowTexture(): THREE.CanvasTexture {
+  const S = 512;
+  const [c, g] = canvas(S, S);
+  const grd = g.createRadialGradient(S / 2, S / 2, S * 0.35, S / 2, S / 2, S / 2);
+  grd.addColorStop(0, 'rgba(255,160,40,0.55)');
+  grd.addColorStop(0.25, 'rgba(255,140,30,0.18)');
+  grd.addColorStop(1, 'rgba(255,120,20,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  return new THREE.CanvasTexture(c);
+}
+
 export function buildGarageScene(quality: 'low' | 'medium' | 'high'): THREE.Group {
   const g = new THREE.Group();
   const b = new Batch();
@@ -246,6 +296,23 @@ export function buildGarageScene(quality: 'low' | 'medium' | 'high'): THREE.Grou
       b.add(new THREE.BoxGeometry(1.4, 0.04, 0.08), tube, [x, H - 0.49, z - 0.08]);
       b.add(new THREE.BoxGeometry(1.4, 0.04, 0.08), tube, [x, H - 0.49, z + 0.08]);
     }
+  }
+
+  // ---- turntable: the car sits on it in every studio shot ----
+  {
+    const r = 3.05;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.04, 0.07, 96), new THREE.MeshStandardMaterial({ map: turntableTexture(), roughness: 0.55, metalness: 0.35 }));
+    top.position.y = 0.035;
+    g.add(top);
+    // LED ring around the edge: bright enough to bloom, and it lights the floor around it.
+    const led = new THREE.Mesh(new THREE.TorusGeometry(r + 0.05, 0.022, 8, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.62, 0.12).multiplyScalar(3), toneMapped: false }));
+    led.rotation.x = Math.PI / 2;
+    led.position.y = 0.05;
+    g.add(led);
+    const glow = new THREE.Mesh(new THREE.RingGeometry(r, r + 1.3, 96), new THREE.MeshBasicMaterial({ map: ringGlowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.006;
+    g.add(glow);
   }
 
   // ---- back wall: workbench, pegboard, banner, shelves ----

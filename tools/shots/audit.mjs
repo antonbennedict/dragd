@@ -52,7 +52,7 @@ for (const name of pick) {
   await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.visibility === 'visible', null, { timeout: 30000 });
   await shot('00-boot');
   await page.locator('.boot').click();
-  await page.waitForSelector('.screen.home');
+  await page.waitForSelector('.home2');
   await page.evaluate(() => {
     const g = window.__dd;
     const d = g.save.data;
@@ -67,28 +67,28 @@ for (const name of pick) {
   await page.waitForTimeout(400);
   await shot('02-settings'); issues.push(...await overflow('settings'));
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Career', exact: true }).click();
+  await page.locator('.mitem', { hasText: 'Career' }).first().click();
   await page.waitForTimeout(600);
   await shot('03-career'); issues.push(...await overflow('career'));
-  await page.getByRole('button', { name: 'Back to menu' }).click();
-  await page.getByRole('button', { name: 'Cars', exact: true }).click();
+  await page.locator('.plate.back, [aria-label="Back to menu"]').first().click();
+  await page.locator('.mitem', { hasText: 'Showroom' }).first().click();
   await page.waitForTimeout(1200);
   await shot('04-cars'); issues.push(...await overflow('cars'));
-  await page.getByRole('button', { name: 'Back to menu' }).click();
-  await page.getByRole('button', { name: 'Garage', exact: true }).click();
-  await page.waitForSelector('.garage', { timeout: 20000 });
+  await page.locator('.plate.back, [aria-label="Back to menu"]').first().click();
+  await page.locator('.mitem', { hasText: 'My garage' }).first().click();
+  await page.waitForSelector('.garage2', { timeout: 20000 });
   await page.waitForTimeout(2200);
   await shot('05-garage-parts'); issues.push(...await overflow('garage'));
-  await page.locator('.panel .card', { hasText: 'Turbo' }).first().click();
+  await page.locator('.glist .card', { hasText: 'Turbo' }).first().click();
   await page.waitForTimeout(400);
   await shot('06-garage-part'); issues.push(...await overflow('garage-part'));
   for (const [i, t] of ['ECU', 'Dyno', 'Looks', 'Health'].entries()) {
     const tab = page.getByRole('tab', { name: t });
     if (await tab.count()) { await tab.click(); await page.waitForTimeout(900); await shot(`0${7 + i}-garage-${t.toLowerCase()}`); issues.push(...await overflow(`garage-${t}`)); }
   }
-  await page.getByRole('button', { name: 'Back to menu' }).click();
-  await page.waitForSelector('.screen.home');
-  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await page.locator('.plate.back, [aria-label="Back to menu"]').first().click();
+  await page.waitForSelector('.home2');
+  await page.locator('.mitem', { hasText: 'Test and tune' }).first().click();
   await page.waitForSelector('.hud', { timeout: 20000 });
   await page.waitForTimeout(900);
   await shot('11-hud'); issues.push(...await overflow('hud'));

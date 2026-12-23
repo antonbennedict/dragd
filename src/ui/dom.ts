@@ -52,3 +52,21 @@ export const ICON = {
 export function fmt(n: number | null | undefined, digits = 3): string {
   return n === null || n === undefined || !Number.isFinite(n) ? '-' : n.toFixed(digits);
 }
+
+/** Instrument-panel readout: amber backlit digits with unit and label, cells split by hairlines. */
+export function ledDash(items: { v: string; unit?: string; label: string }[], cls = ''): HTMLElement {
+  return h(`div.led${cls}`, { role: 'group' }, ...items.map((it) =>
+    h('div.ledcell', { 'aria-label': `${it.label} ${it.v}${it.unit ? ' ' + it.unit : ''}` },
+      h('div.ledval', {}, h('span.ledv.num', {}, it.v), it.unit ? h('span.ledu', {}, it.unit) : null),
+      h('div.ledl', {}, it.label))));
+}
+
+/** Cash in the same backlit style, for the top bar. */
+export function ledCash(text: string): HTMLElement {
+  return h('div.ledcash', { 'aria-label': `Cash ${text}` }, h('span.lcur', {}, '₱'), h('span.num', {}, text.replace(/^₱/, '')));
+}
+
+/** Slanted plate button (the game's own primary/secondary style). */
+export function plate(label: string | Node, onclick: () => void, cls = '', attrs: Record<string, string | boolean> = {}): HTMLElement {
+  return h(`button.plate${cls}`, { onclick, ...attrs }, h('span.pl', {}, label));
+}

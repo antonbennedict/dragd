@@ -394,7 +394,7 @@ export class CameraDirector {
   }
 }
 
-export type GarageFocus = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'top' | 'interior';
+export type GarageFocus = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'top' | 'interior' | 'profile';
 
 const FOCUS: Record<GarageFocus, { az: number; el: number; dist: number; t: [number, number, number] }> = {
   overview: { az: 0.75, el: 0.16, dist: 9.5, t: [0, 0.85, 0] },
@@ -404,6 +404,8 @@ const FOCUS: Record<GarageFocus, { az: number; el: number; dist: number; t: [num
   wheel: { az: 1.15, el: 0.06, dist: 5, t: [1.2, 0.5, 0.6] },
   top: { az: 0.6, el: 0.5, dist: 8.5, t: [0.5, 1.1, 0] },
   interior: { az: Math.PI / 2 + 0.1, el: 0.12, dist: 5, t: [-0.3, 1.15, 0] },
+  // Home and showroom: dead side-on, slightly above the sills, the whole car on the turntable.
+  profile: { az: Math.PI / 2, el: 0.07, dist: 8.6, t: [0, 0.8, 0] },
 };
 
 /** Garage camera: drag to orbit, pinch to zoom, glides to the part being edited. */
@@ -414,6 +416,8 @@ export class GarageCamera {
   private readonly target = new THREE.Vector3(...FOCUS.overview.t);
   private goal = { ...FOCUS.overview, t: new THREE.Vector3(...FOCUS.overview.t) };
   private idle = 0;
+  /** Slow turntable drift after 8 s idle. Off for the side-on home and showroom shots. */
+  drift = true;
 
   constructor(private readonly camera: THREE.PerspectiveCamera) {}
 
@@ -446,7 +450,7 @@ export class GarageCamera {
     this.dist += (this.goal.dist - this.dist) * k;
     this.target.lerp(this.goal.t, k);
     // A slow drift when left alone, like a turntable.
-    if (this.idle > 8) this.goal.az += dt * 0.05;
+    if (this.drift && this.idle > 8) this.goal.az += dt * 0.05;
     const portraitish = this.camera.aspect < 1.6 ? 1.15 : 1;
     const d = this.dist * portraitish;
     this.camera.position.set(

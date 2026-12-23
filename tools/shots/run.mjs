@@ -22,20 +22,20 @@ await page.goto(base);
 await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.visibility === 'visible', null, { timeout: 30000 });
 await shot('01-boot');
 await page.locator('.boot').click();
-await page.waitForSelector('.screen.home');
+await page.waitForSelector('.home2');
 // FORCE_Q=medium|high pins the quality (headless WebKit is slow and would auto-drop to low).
 if (process.env.FORCE_Q) await page.evaluate((q) => { const r = window.__dd.renderer; r.setQuality(q); r.trackFps = () => {}; }, process.env.FORCE_Q);
 await page.waitForTimeout(1500);
 await shot('02-menu');
-await page.getByRole('button', { name: /Change car/ }).click();
+await page.locator('.mitem', { hasText: 'Showroom' }).first().click();
 await page.waitForTimeout(1200);
 await shot('02b-cars');
-await page.getByRole('button', { name: 'Back to menu' }).click();
-await page.waitForSelector('.screen.home');
+await page.locator('.plate.back, [aria-label="Back to menu"]').first().click();
+await page.waitForSelector('.home2');
 if (process.env.SOLO) {
-  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await page.locator('.mitem', { hasText: 'Test and tune' }).first().click();
 } else {
-  await page.getByRole('button', { name: 'Career', exact: true }).click();
+  await page.locator('.mitem', { hasText: 'Career' }).first().click();
   await page.waitForTimeout(500);
   await shot('02c-career');
   await page.getByRole('button', { name: /^Race / }).click();

@@ -16,7 +16,7 @@ await page.locator('.boot').click();
 await page.waitForSelector('.menu');
 await page.evaluate(() => { window.__dd.save.data.settings.freeParts = true; });
 await page.getByRole('button', { name: /^Garage/ }).click();
-await page.waitForSelector('.garage', { timeout: 20000 });
+await page.waitForSelector('.garage2', { timeout: 20000 });
 await page.waitForTimeout(1500);
 // Fit everything visual and a clear tint straight through the debug hook.
 await page.evaluate(() => {

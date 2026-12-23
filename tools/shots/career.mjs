@@ -47,7 +47,7 @@ await page.waitForTimeout(600);
 await shot('06-cars-locked');
 await page.getByRole('button', { name: 'Back to menu' }).click();
 await page.getByRole('button', { name: /^Garage/ }).click();
-await page.waitForSelector('.garage', { timeout: 20000 });
+await page.waitForSelector('.garage2', { timeout: 20000 });
 await page.locator('.gleft .card', { hasText: 'Turbo' }).first().click();
 await page.locator('.gright .card', { hasText: /^Billet/ }).click();
 await page.waitForTimeout(600);

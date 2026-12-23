@@ -185,7 +185,32 @@ export class Game {
     this.menuVisual = next;
     setSharp(next.root);
     this.renderer.scene.add(next.root);
-    next.update(-6, LANE_Z.player, 0, 0, 0, 0);
+    if (this.studio) {
+      next.update(next.frontTyreX, 0, 0, 0, 0, 0);
+      next.setGarage(true);
+      // Centre the body on the turntable: the model origin is not the middle of the car.
+      this.studioX = next.frontTyreX - visibleCentreX(next.root);
+      next.update(this.studioX, 0, 0, 0, 0, 0);
+    } else next.update(-6, LANE_Z.player, 0, 0, 0, 0);
+  }
+
+  /** Home, showroom and garage share the shop: the car side-on on the lit turntable. */
+  private studio = false;
+  private studioX = 0;
+  private async enterStudio(previewId?: string) {
+    this.studio = true;
+    this.track.group.visible = false;
+    this.renderer.setStage('garage');
+    this.renderer.blurPx = 0;
+    await this.showMenuCar(previewId, this.renderer.quality === 'low' ? 'race' : 'garage');
+  }
+
+  /** Back to the strip for a race. */
+  private toTrack() {
+    this.studio = false;
+    this.track.group.visible = true;
+    this.renderer.setStage('track');
+    this.renderer.setCenterOffset(0);
   }
 
   showMenu() {
@@ -195,13 +220,14 @@ export class Game {
     if (this.renderer) this.renderer.blurPx = 0;
     this.audio.stopEngines();
     this.clearRace();
-    void this.showMenuCar();
-    this.director.set('menu');
+    this.garageCam.drift = false;
+    this.garageCam.focus('profile');
+    void this.enterStudio();
     const car = this.car(this.save.data.settings.carId);
     const st = this.playerStats(car.id);
     const daily = this.daily();
     this.ui.replaceChildren(menuScreen(this.save.data, {
-      car, real: this.realModels.has(car.id), whp: st.whp, et: st.et,
+      car, real: this.realModels.has(car.id), whp: st.whp, et: st.et, sixty: st.sixty, trap: st.trap,
       daily: { text: daily.text, reward: economyJson.daily, done: this.save.data.dailyDone === daily.date },
       next: this.nextRace(),
     }, {
@@ -302,6 +328,9 @@ export class Game {
 
   showCars() {
     this.screen = 'cars';
+    this.garageCam.drift = false;
+    this.garageCam.focus('profile');
+    if (!this.studio) void this.enterStudio();
     const d = this.save.data;
     this.ui.replaceChildren(carsScreen({
       cars: this.cars, owned: d.owned, progress: d.career, current: d.settings.carId, realModels: this.realModels,
@@ -332,21 +361,20 @@ export class Game {
     const car = this.car(this.save.data.settings.carId);
     this.carSave(car.id);
     this.showLoading('Opening the garage');
-    await this.showMenuCar(undefined, 'garage');
+    this.garageCam.drift = true;
+    await this.enterStudio();
     this.hideLoading();
     if (!this.menuVisual) return;
     const vis = this.menuVisual;
-    this.track.group.visible = false;
-    this.renderer.setStage('garage');
     this.screen = 'garage';
     // Car centred on the turntable.
-    vis.update(vis.frontTyreX, 0, 0, 0, 0, 0);
+    vis.update(this.studioX, 0, 0, 0, 0, 0);
     vis.setGarage(true);
     const p = this.save.data.career;
     const nextBoss = CAREER.crews.find((c) => !p.bosses.includes(c.id))?.boss;
     const ctrl = new GarageController(car, this.save, vis, this.garageCam, this.audio, () => void this.save.save(),
       tier(p), nextBoss ? `Beat ${nextBoss.name} to unlock.` : '');
-    this.garageView = garageScreen(ctrl, () => this.showMenu());
+    this.garageView = garageScreen(ctrl, () => this.showMenu(), () => void this.startRace({ kind: 'test' }));
     this.ui.replaceChildren(this.garageView.el);
     this.updateDev();
   }
@@ -356,12 +384,6 @@ export class Game {
     this.garageView.dispose();
     this.garageView = null;
     this.audio.stopEngines();
-    this.track.group.visible = true;
-    this.renderer.setStage('track');
-    this.renderer.setCenterOffset(0);
-    this.menuVisual?.dispose();
-    if (this.menuVisual) this.renderer.scene.remove(this.menuVisual.root);
-    this.menuVisual = null;
   }
 
   private exportSave() {
@@ -427,6 +449,7 @@ export class Game {
       this.menuVisual = null;
     }
     this.leaveGarage();
+    this.toTrack();
     const s = this.save.data.settings;
     const playerCar = this.car(s.carId);
     const compiled = compileBuild(playerCar, this.carSave(playerCar.id).build);
@@ -650,11 +673,11 @@ export class Game {
         this.slipShownAt ??= now;
         if (now - this.slipShownAt > 1600) this.finishRace();
       }
-    } else if (this.screen === 'garage' && this.garageView && this.menuVisual) {
+    } else if (this.studio && this.menuVisual) {
       this.garageCam.update(dt);
-      this.garageView.update(dt);
+      this.garageView?.update(dt);
       const v = this.menuVisual;
-      v.update(v.frontTyreX, 0, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
+      v.update(this.studioX, 0, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
       v.updateLights(this.renderer.camera, false, 0.3);
       this.centreOnStage();
     } else if (this.menuVisual) {
@@ -778,4 +801,20 @@ export class Game {
       s ? `afr ${s.afr.toFixed(1)} slip ${s.slip.toFixed(2)} tyre ${s.tireTempC.toFixed(0)}°C` : '',
     ].join('\n');
   }
+}
+
+/** Middle of the car along its length, from visible meshes only (the hidden headlight beam and pools would skew it). */
+function visibleCentreX(root: THREE.Object3D): number {
+  root.updateWorldMatrix(true, true);
+  const box = new THREE.Box3();
+  const tmp = new THREE.Box3();
+  root.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry) return;
+    if (m.material && (m.material as THREE.Material).transparent && (m.material as THREE.Material).depthWrite === false) return;
+    m.geometry.computeBoundingBox();
+    tmp.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
+    box.union(tmp);
+  });
+  return box.isEmpty() ? 0 : (box.min.x + box.max.x) / 2;
 }

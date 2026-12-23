@@ -1,7 +1,7 @@
 import type { CarSpec } from '../sim/types';
 import type { Timeslip } from '../sim/timing';
 import type { Quality, SaveData, ShiftMode } from '../game/save';
-import { fmt, h, ICON } from './dom';
+import { fmt, h, ICON, ledCash, ledDash } from './dom';
 import modelsJson from '../../data/models.json';
 
 export function bootScreen(onTap: () => void): { el: HTMLElement; setProgress(p: number, label: string): void; ready(): void } {
@@ -46,60 +46,47 @@ export interface MenuInfo {
   real: boolean;
   whp: number;
   et: number | null;
+  sixty: number | null;
+  trap: number | null;
   daily: { text: string; reward: number; done: boolean };
   /** The next career race, or null when the career is complete. */
   next: { racerId: string; name: string; crew: string; car: string; quote: string; their: number | null; prize: number; boss: boolean } | null;
 }
 
-/** Bottom navigation: icon over a one-word label, so nothing ever wraps or overlaps. */
-const navItem = (icon: string, label: string, onclick: () => void, cls = '') =>
-  h(`button.navbtn${cls}`, { onclick, 'aria-label': label }, h('span.ni', { html: icon }), h('span.nl', {}, label));
-
 /**
- * Home: a slim top bar, the car as the hero, and one dock at the bottom with the next race and the
- * main destinations. The same structure works held upright or sideways.
+ * Home: the shop, your car side-on on the turntable, and the menu as big type down the left.
+ * Top bar: settings, career progress, cash. Bottom right: your car's numbers on a backlit dash.
  */
 export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandlers): HTMLElement {
   const s = save.settings;
   const best = save.best[info.car.id];
   const n = info.next;
-  const gap = n && n.their !== null && info.et !== null ? info.et - n.their : null;
-  const stat = (v: string, unit: string) => h('div.si', {}, h('b.num', {}, v), h('span', {}, unit));
-  const daily = h('button.dailychip', { onclick: () => handlers.onDaily(), disabled: info.daily.done, 'aria-label': `Daily challenge: ${info.daily.text}` },
-    h('span', { html: ICON.calendar }),
-    h('span.dt', {}, info.daily.done ? 'Daily done' : 'Daily'),
-    info.daily.done ? null : h('span.dr.num', {}, money(info.daily.reward)));
-  const top = h('header.topbar', {},
+  const item = (label: string, sub: string | null, onclick: () => void, cls = '', disabled = false) =>
+    h(`button.mitem${cls}`, { onclick, disabled }, h('span.mlabel', {}, label), sub ? h('span.msub', {}, sub) : null);
+  const top = h('header.hbar', {},
+    h('button.icon-btn', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers) }),
     h('div.brand', { html: 'DRAG <span>DIESEL</span>' }),
-    daily,
-    h('div.chip.cash.num', { 'aria-label': 'Cash' }, s.freeParts ? 'FREE' : money(save.cash)),
-    h('button.icon-btn', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers) }));
-  const stage = h('div.stage', {},
-    h('div.carcap', {},
-      h('div.cname', {}, h('span', {}, info.car.name), h(`span.tag${info.real ? '.real' : ''}`, {}, info.real ? 'MODEL' : 'PLACEHOLDER')),
-      h('div.statstrip.inline', {},
-        stat(info.whp.toFixed(0), 'whp'),
-        stat(info.et?.toFixed(2) ?? '-', 'est. s'),
-        stat(best?.quarterS ? best.quarterS.toFixed(2) : '-', 'best s')),
-      h('button.linkbtn', { onclick: () => handlers.onCars() }, 'Change car')));
-  const next = n
-    ? h('div.nextcard.carbon', {},
-      h('div.nhead', {},
-        h('div.label', {}, n.boss ? `Boss · ${n.crew}` : `Up next · ${n.crew}`),
-        h('div.rname', {}, n.name),
-        h('div.hint', {}, n.car)),
-      h('div.vsline', {},
-        h('div', {}, h('small', {}, 'Them'), h('b.num', {}, n.their?.toFixed(2) ?? '-')),
-        h('div', {}, h('small', {}, 'You'), h('b.num', { class: gap === null ? '' : gap < 0 ? 'better' : 'worse' }, info.et?.toFixed(2) ?? '-'))),
-      h('button.btn.primary.racebtn', { onclick: () => handlers.onRaceNext(n.racerId) }, h('span', { html: ICON.play }), `Race · ${money(n.prize)}`))
-    : h('div.nextcard.carbon', {}, h('div.nhead', {}, h('div.label', {}, 'Career complete'), h('div.hint', {}, 'You beat every crew. Defend the crown in Quick Race.')));
-  const nav = h('nav.navbar', { 'aria-label': 'Main' },
-    navItem(ICON.flag, 'Career', () => handlers.onCareer(), '.primary'),
-    navItem(ICON.wrench, 'Garage', () => handlers.onGarage()),
-    navItem(ICON.car, 'Cars', () => handlers.onCars()),
-    navItem(ICON.bolt, 'Quick', () => handlers.onQuick()),
-    navItem(ICON.timer, 'Test', () => handlers.onTest()));
-  return h('div.screen.home', {}, top, stage, h('div.dock', {}, next, nav));
+    h('div.hspacer'),
+    ledCash(s.freeParts ? 'FREE' : money(save.cash).replace('₱', '')));
+  const menu = h('nav.mainmenu', { 'aria-label': 'Main menu' },
+    n ? item('Race', `${n.boss ? 'Boss: ' : ''}${n.name} · ${money(n.prize)}`, () => handlers.onRaceNext(n.racerId), '.hero') : item('Race', 'Career complete', () => handlers.onQuick(), '.hero'),
+    item('Career', n ? `${n.crew} crew` : 'All crews beaten', () => handlers.onCareer()),
+    item('Quick race', 'Any rival, no prize', () => handlers.onQuick()),
+    item('Test and tune', 'Solo timeslips', () => handlers.onTest()),
+    item('Daily', info.daily.done ? 'Done for today' : `${info.daily.text} · ${money(info.daily.reward)}`, () => handlers.onDaily(), '', info.daily.done),
+    h('div.msep'),
+    item('My garage', 'Parts, ECU, dyno, looks', () => handlers.onGarage()),
+    item('Showroom', 'Buy and switch cars', () => handlers.onCars()));
+  const fmt2 = (v: number | null, d: number) => (v === null ? '-' : v.toFixed(d));
+  const car = h('div.carplate', {},
+    h('div.cpname', {}, h('span', {}, info.car.name), h(`span.tag${info.real ? '.real' : ''}`, {}, info.real ? 'MODEL' : 'PLACEHOLDER')),
+    ledDash([
+      { v: info.whp.toFixed(0), unit: 'hp', label: 'Wheel' },
+      { v: fmt2(info.sixty, 2), unit: 's', label: '60 ft' },
+      { v: fmt2(info.et, 2), unit: 's', label: '1/4 est.' },
+      { v: best?.quarterS ? best.quarterS.toFixed(2) : '-', unit: 's', label: 'Best' },
+    ]));
+  return h('div.studio.home2', {}, top, menu, h('div.stage'), car);
 }
 
 /** 3D model credits (required by their licences): title, author, source, licence, and that we changed it. */
