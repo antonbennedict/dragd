@@ -18,12 +18,15 @@ export interface DriverSkill {
   redLightChance: number;
 }
 
-/** Small seeded RNG so races are reproducible in tests. */
+/** Small seeded RNG (mulberry32 with a hashed seed) so races are reproducible in tests. */
 export function rng(seed: number) {
-  let s = seed >>> 0 || 1;
+  let a = Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
   return () => {
-    s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0;
-    return s / 4294967296;
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -40,10 +43,10 @@ export class AiDriver {
 
   constructor(readonly skill: DriverSkill, seed: number, private readonly vehicle: Vehicle) {
     this.r = rng(seed);
-    // Brake release time relative to green. The car needs ~0.18 s to roll out of the beam,
-    // so a driver aiming for a 0.45 s light lets go ~0.27 s after green. Early leavers anticipate too much.
+    // Brake release time relative to green. A brake-boosted diesel needs ~0.25 s to roll out of the beam,
+    // so a driver aiming for a 0.45 s light lets go ~0.2 s after green. Early leavers anticipate too much.
     const early = this.r() < skill.redLightChance;
-    this.reaction = early ? -0.25 - this.r() * 0.1 : skill.reactionMeanS - 0.18 + gauss(this.r) * skill.reactionSdS;
+    this.reaction = early ? -0.25 - this.r() * 0.1 : skill.reactionMeanS - 0.25 + gauss(this.r) * skill.reactionSdS;
     this.nextShiftRpm = this.pickShiftRpm(1);
   }
 

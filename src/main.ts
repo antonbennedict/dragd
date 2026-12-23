@@ -1,0 +1,36 @@
+import './ui/style.css';
+import { GameAudio } from './audio/audio';
+import { Game } from './game/game';
+import { IdbStore } from './platform/web/storage';
+import { webAudioSession, webLifecycle } from './platform/web/session';
+import { bootScreen } from './ui/screens';
+
+// No pinch-zoom, no double-tap zoom, no page bounce (iOS ignores user-scalable=no on its own).
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+const store = new IdbStore();
+const audio = new GameAudio(webAudioSession);
+const game = new Game(store, webLifecycle, audio);
+const ui = document.getElementById('ui')!;
+// Test hook for automated screenshots: only with ?debug in the URL.
+if (location.search.includes('debug')) (window as unknown as { __dd: Game }).__dd = game;
+
+const boot = bootScreen(() => {
+  // Inside the tap: start the audio unlock (iOS rule) and ask to keep our storage.
+  // Never wait on audio before showing the game: a stuck audio context must not block play.
+  void audio.unlock();
+  void store.persist();
+  game.showMenu();
+});
+ui.replaceChildren(boot.el);
+
+game.init((p, label) => boot.setProgress(p, label)).then(() => boot.ready()).catch((e) => {
+  console.error(e);
+  boot.setProgress(1, `Could not start: ${(e as Error).message}`);
+});
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+}

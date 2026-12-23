@@ -16,7 +16,7 @@ What it does (and what it can't):
   4. Renames materials to the contract names where a mapping is known.
   5. Decimates to the race and garage triangle budgets and exports two GLBs plus report.json.
 """
-import bpy, bmesh, sys, json, math, os, re, argparse
+import bpy, sys, json, math, os, re, argparse
 from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -26,6 +26,7 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--tire", default="265/65R17")
 ap.add_argument("--race-tris", type=int, default=70000)
 ap.add_argument("--garage-tris", type=int, default=200000)
+ap.add_argument("--flip", action="store_true", help="Turn the car 180 degrees after auto-orientation (when a model reuses its headlight material at the rear).")
 args = ap.parse_args(argv)
 
 report = {"input": args.inp, "warnings": []}
@@ -84,6 +85,10 @@ elif front.x < (mn.x + mx.x) / 2:
     car.data.transform(Matrix.Rotation(math.radians(180), 4, "Z"))
     report["flipped"] = "180 about Z (front was on -X)"
 
+if args.flip:
+    car.data.transform(Matrix.Rotation(math.radians(180), 4, "Z"))
+    report["manual_flip"] = True
+
 # ---------- ground + centre ----------
 mn, mx = data_bounds(car)
 car.data.transform(Matrix.Translation(Vector((-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, -mn.z))))
@@ -109,6 +114,13 @@ if len(centres) == 4:
     wb = (centres["fl"].x - centres["rl"].x + centres["fr"].x - centres["rr"].x) / 2
     tr = (centres["fl"].y - centres["fr"].y + centres["rl"].y - centres["rr"].y) / 2
     report["wheelbase_m"] = round(wb, 3)
+    half = (mx.x - mn.x) / 2
+    front_oh = half - (centres["fl"].x + centres["fr"].x) / 2
+    rear_oh = half + (centres["rl"].x + centres["rr"].x) / 2
+    report["overhang_front_m"] = round(front_oh, 3)
+    report["overhang_rear_m"] = round(rear_oh, 3)
+    if front_oh > rear_oh + 0.05:
+        report["warnings"].append("Front overhang is longer than the rear: the car may be facing backwards. Check a render and rerun with --flip if so.")
     report["track_m"] = round(tr, 3)
 
 # ---------- split loose parts and classify ----------
@@ -163,6 +175,10 @@ for o in parts:
         a, b = world_bb(o); exhaust_pts.append((a, b))
     for g, pat in GROUPS:
         if re.search(pat, mname, re.I):
+            if g in ("lights_f", "lights_r"):
+                # Models often reuse one lens material front and back: split lights by position.
+                a, b = world_bb(o)
+                g = "lights_f" if (a.x + b.x) / 2 > 0 else "lights_r"
             buckets[g].append(o); placed = True; break
     if not placed:
         buckets["body"].append(o)

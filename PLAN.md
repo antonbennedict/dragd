@@ -87,19 +87,19 @@ The sim outputs the values that drive the signature features: **AFR → exhaust 
 - [x] `RISKS.md`
 - **Stop for approval**
 
-### Phase 1: Physics and race feel (gray boxes)
-1. Vite + TS strict + Vitest scaffold, git init, PWA shell, rotate screen, Tap to Start
-2. Sim core: torque curve × gears × final drive ÷ tire radius, drag, rolling resistance, drivetrain loss
-3. Turbo spool model (inertia, exhaust energy, rpm), fuel limit (injectors, pump, rail, map), AFR
-4. Tires: slip ratio, grip curve, temperature, weight transfer, 4x2 and 4x4
-5. Calibration tests → tune until the 6 stock targets are within ±4% and the tuned 1KD runs 12.6–13.2 s
-6. Race flow: burnout → stage → tree → launch/shift grading → nitrous → timeslip
-7. Controls (≥56 px, thumb zones), manual/auto shifting, gauges, dev overlay
-8. Two blockouts labeled **PLACEHOLDER**, side camera that pulls back with speed
-- Done when racing feels good with gray boxes. Tested in Playwright WebKit at iPhone landscape size, then on your phone.
+### Phase 1: Physics and race feel: BUILT, waiting for your phone test
+- [x] Vite + TS strict + Vitest, git, PWA shell (manifest, icons, basic service worker), rotate screen, Tap to Start
+- [x] Sim: air/fuel-limited diesel, turbo lag, smoke limiter, AFR → smoke/EGT, torque converter + lockup, manual clutch, tyre slip + temperature, weight transfer, pitch
+- [x] Calibration tests: 6 stock cars within 4%, 1KD reference build 12.6–13.2 s, remap alone never a 10 s car
+- [x] Race flow: burnout → stage → tree → launch → shift grading → nitrous (demo kit) → timeslip with best-run compare and "why you lost"
+- [x] Controls ≥ 56 px, manual/auto shifting, gauges (rpm, boost, EGT, speed), dev overlay, auto quality drop
+- [x] Real Fortuner 1st-gen model (your download) loaded; every other car is a gray PLACEHOLDER
+- [x] Synth engine sound (firing frequency + clatter + turbo whistle + compressor flutter)
+- [x] Mobile WebKit screenshots reviewed and fixed (camera wall, backwards model, lamp colours, smoke blobs, tyre meter)
+- [ ] Your iPhone test: feel, controls, sound, frame rate
 
 ### Phase 2: One perfect race (sets the quality bar)
-Real Fortuner 1st gen and Montero Sport 2nd gen models through the Blender pipeline. Clearcoat paint with flake, night-strip HDRI, ACES/AgX, contact shadow, headlight-only bloom, suspension squat/pitch/idle shake, physics-driven smoke (flipbook, lit, half-res option), full engine/turbo audio, one complete track. **Blocked on you choosing and supplying models.**
+Real Fortuner 1st gen and Montero Sport (3rd gen for now; 2nd gen when a model turns up) models through the Blender pipeline. Clearcoat paint with flake, night-strip HDRI, ACES/AgX, contact shadow, headlight-only bloom, suspension squat/pitch/idle shake, physics-driven smoke (flipbook, lit, half-res option), full engine/turbo audio, one complete track. **Blocked on you choosing and supplying models.**
 
 ### Phase 3: Garage and tuning
 Orbit/pinch garage, every performance part in JSON, ECU easy + pro mode, 3 saved maps, dyno with before/after overlay, damage warnings and repairs, visual parts (only where the model supports them cleanly), paint/wraps/decals, IndexedDB saves with export/import.

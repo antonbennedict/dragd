@@ -107,7 +107,8 @@ export class Engine {
     const loadShare = Math.min(1, fuelNorm) * (0.6 + 0.4 * rpm / e.redlineRpm);
     const egtC = g.baseC + (g.richnessC / Math.max(afr, 8)) * loadShare
       + g.timingPerDegC * tu.timingDeg - (tu.waterMeth ? g.waterMethC : 0) - (nitrous ? g.nitrousC : 0);
-    const smoke = Math.max(0, Math.min(1, (24 - afr) / 9)) * Math.min(1, fuelNorm * 1.2);
+    // Light haze with enough air (AFR > ~21), thick black when fuel gets ahead of boost.
+    const smoke = Math.max(0, Math.min(1, (21.5 - afr) / 6)) * Math.min(1, fuelNorm * 1.2);
     const exhaustEnergy = fuelNorm * (rpm / e.powerRpm) * tu.exhaustFlow * (nitrous ? 1.25 : 1);
     return { torqueNm: torque, fuel, fuelNorm, afr, egtC, smoke, exhaustEnergy, limiter };
   }

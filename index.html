@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Drag Diesel" />
+    <meta name="theme-color" content="#0b0b10" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+    <title>Drag Diesel</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="ui"></div>
+    <div id="rotate" role="alert">
+      <svg viewBox="0 0 48 48" width="56" height="56" aria-hidden="true"><rect x="14" y="6" width="20" height="36" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M38 30a14 14 0 0 1-14 12" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M20 40l4 2-2 4" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+      <p>Rotate your phone</p>
+      <small>Drag Diesel plays in landscape</small>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

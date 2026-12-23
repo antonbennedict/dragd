@@ -7,9 +7,11 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run",
+    "test": "node tools/check-sim-imports.mjs && vitest run",
     "calibrate": "vitest run tests/calibration.test.ts --reporter=verbose",
-    "check:sim-imports": "node tools/check-sim-imports.mjs"
+    "check:sim-imports": "node tools/check-sim-imports.mjs",
+    "phone": "node tools/phone.mjs",
+    "shots": "node tools/shots/run.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.1.0",
@@ -19,6 +21,8 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "@types/three": "^0.170.0",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "playwright": "^1.49.1",
     "typescript": "^5.6.3",
     "vite": "^6.0.3",
     "vitest": "^2.1.8"

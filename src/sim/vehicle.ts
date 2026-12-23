@@ -171,11 +171,14 @@ export class Vehicle {
       }
     } else {
       // Manual: the clutch slips while held for launch or during shifts, then locks.
-      const target = brakeHold || shifting ? 0 : 1;
+      // A driver clutches in to stop, to shift, and slips it to light up the tyres in a burnout.
+      const burnoutClutch = toRpm(this.wE) < 2200 ? 0.1 : 0.62;
+      const target = (input.brake > 0.3 && s.v < 4) || shifting ? 0 : input.lineLock ? burnoutClutch : 1;
       s.clutchEngage += Math.sign(target - s.clutchEngage) * Math.min(Math.abs(target - s.clutchEngage), dt / D.clutch.engageTimeS);
       const cap = D.clutch.capacityFactor * e.torqueNm * tu.clutchCapacityScale * s.clutchEngage;
       const wT = s.wheelOmega * G;
       const dw = this.wE - wT;
+      if (input.lineLock) this.locked = false;
       if (this.locked && (s.clutchEngage < 0.99 || Math.abs(out.torqueNm) > cap)) this.locked = false;
       if (!this.locked && s.clutchEngage >= 0.99 && Math.abs(dw) < 3) this.locked = true;
       if (this.locked) {
