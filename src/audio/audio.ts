@@ -9,6 +9,30 @@ export interface EngineVoiceParams {
   pan: number;
   /** 0..1 */
   volume: number;
+  /** Driveshaft speed in rev/s: transmission whine. */
+  shaftHz?: number;
+  /** 0..1 tyre slip smoke: squeal. */
+  squeal?: number;
+  /** m/s: wind, only on the player's voice. */
+  wind?: number;
+  nitrous?: boolean;
+}
+
+/** Looping filtered-noise layer with its own gain (squeal, wind, nitrous hiss, crowd). */
+function noiseLayer(ctx: AudioContext, buf: AudioBuffer, type: BiquadFilterType, freq: number, q: number, dest: AudioNode) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.playbackRate.value = 0.9 + Math.random() * 0.2;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.value = 0;
+  src.connect(f).connect(g).connect(dest);
+  src.start();
+  return { src, filter: f, gain: g };
 }
 
 class EngineVoice {
@@ -16,14 +40,29 @@ class EngineVoice {
   private readonly gain: GainNode;
   private readonly panner: StereoPannerNode;
   private lastLoad = 0;
+  private readonly whine: OscillatorNode;
+  private readonly whineGain: GainNode;
+  private readonly squeal: ReturnType<typeof noiseLayer>;
+  private readonly wind: ReturnType<typeof noiseLayer>;
+  private readonly hiss: ReturnType<typeof noiseLayer>;
 
-  constructor(private readonly ctx: AudioContext, dest: AudioNode, cylinders: number) {
+  constructor(private readonly ctx: AudioContext, dest: AudioNode, cylinders: number, noise: AudioBuffer) {
     this.node = new AudioWorkletNode(ctx, 'diesel-engine', { outputChannelCount: [2] });
     this.node.parameters.get('cylinders')!.value = cylinders;
     this.gain = ctx.createGain();
     this.gain.gain.value = 0;
     this.panner = ctx.createStereoPanner();
     this.node.connect(this.gain).connect(this.panner).connect(dest);
+    // Straight-cut gear whine from the transfer case / gearbox.
+    this.whine = ctx.createOscillator();
+    this.whine.type = 'triangle';
+    this.whineGain = ctx.createGain();
+    this.whineGain.gain.value = 0;
+    this.whine.connect(this.whineGain).connect(this.panner);
+    this.whine.start();
+    this.squeal = noiseLayer(ctx, noise, 'bandpass', 1500, 6, this.panner);
+    this.wind = noiseLayer(ctx, noise, 'lowpass', 500, 0.7, this.panner);
+    this.hiss = noiseLayer(ctx, noise, 'highpass', 3500, 0.7, this.panner);
   }
 
   set(p: EngineVoiceParams, flutter: (vol: number, pan: number) => void) {
@@ -34,15 +73,32 @@ class EngineVoice {
     this.node.parameters.get('limiter')!.value = p.limiter ? 1 : 0;
     this.gain.gain.setTargetAtTime(p.volume, t, 0.05);
     this.panner.pan.setTargetAtTime(p.pan, t, 0.05);
+    const shaft = p.shaftHz ?? 0;
+    this.whine.frequency.setTargetAtTime(Math.max(20, shaft * 31), t, 0.03);
+    this.whineGain.gain.setTargetAtTime(p.volume * Math.min(0.05, shaft / 1500) * (0.3 + 0.7 * p.load), t, 0.05);
+    const sq = p.squeal ?? 0;
+    this.squeal.filter.frequency.setTargetAtTime(1200 + 700 * sq, t, 0.05);
+    this.squeal.gain.gain.setTargetAtTime(p.volume * 0.35 * sq, t, 0.04);
+    const w = p.wind ?? 0;
+    this.wind.gain.gain.setTargetAtTime(Math.min(0.25, (w * w) / 9000), t, 0.2);
+    this.wind.filter.frequency.setTargetAtTime(300 + w * 12, t, 0.2);
+    this.hiss.gain.gain.setTargetAtTime(p.nitrous ? p.volume * 0.18 : 0, t, 0.03);
     // Compressor flutter on a sharp lift with boost in the pipes.
     if (this.lastLoad > 0.7 && p.load < 0.3 && p.turbo > 0.5) flutter(p.volume, p.pan);
     this.lastLoad = p.load;
   }
 
   stop() {
-    this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+    const t = this.ctx.currentTime;
+    this.gain.gain.setTargetAtTime(0, t, 0.1);
+    this.whineGain.gain.setTargetAtTime(0, t, 0.1);
+    for (const l of [this.squeal, this.wind, this.hiss]) l.gain.gain.setTargetAtTime(0, t, 0.1);
     setTimeout(() => {
-      try { this.node.disconnect(); } catch { /* already gone */ }
+      try {
+        this.node.disconnect();
+        this.whine.stop();
+        for (const l of [this.squeal, this.wind, this.hiss]) l.src.stop();
+      } catch { /* already gone */ }
     }, 600);
   }
 }
@@ -105,7 +161,8 @@ export class GameAudio {
     for (const v of this.voices) v.stop();
     this.voices = [];
     if (!this.ctx || !this.master || !this.ready) return;
-    this.voices = cylinders.map((c) => new EngineVoice(this.ctx!, this.master!, c));
+    this.voices = cylinders.map((c) => new EngineVoice(this.ctx!, this.master!, c, this.noise!));
+    this.startCrowd();
   }
 
   update(params: EngineVoiceParams[]) {
@@ -115,6 +172,30 @@ export class GameAudio {
   stopEngines() {
     for (const v of this.voices) v.stop();
     this.voices = [];
+    this.stopCrowd();
+  }
+
+  private crowd: ReturnType<typeof noiseLayer> | null = null;
+  private startCrowd() {
+    if (!this.ctx || !this.master || !this.noise || this.crowd) return;
+    this.crowd = noiseLayer(this.ctx, this.noise, 'bandpass', 700, 0.6, this.master);
+    this.crowd.gain.gain.setTargetAtTime(0.035, this.ctx.currentTime, 1);
+  }
+
+  private stopCrowd() {
+    if (!this.crowd || !this.ctx) return;
+    const c = this.crowd;
+    c.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3);
+    setTimeout(() => { try { c.src.stop(); } catch { /* gone */ } }, 1500);
+    this.crowd = null;
+  }
+
+  /** Crowd swells when the tree drops and as cars cross the line. */
+  crowdSwell(amount: number) {
+    if (!this.crowd || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.crowd.gain.gain.setTargetAtTime(0.035 + 0.09 * amount, t, 0.15);
+    this.crowd.gain.gain.setTargetAtTime(0.035, t + 1.2, 1.2);
   }
 
   beep(freq: number, dur = 0.12, vol = 0.18) {

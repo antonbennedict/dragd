@@ -28,14 +28,19 @@ Not testable yet without real hosting: Add to Home Screen + offline play. The se
 
 ## Car models
 
-Raw downloads go in `assets-raw/<car_id>/` (git-ignored). Clean one with Blender:
+Raw downloads go in `assets-raw/<car_id>/` (git-ignored). Each car has an entry in `data/models.json`: source file, triangle budgets, paint, and a map from the model's material names to the contract names (`paint`, `glass`, `chrome`, `plastic`, `rubber`, `rim`, `light`...). Then:
 
 ```
-"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe" -b --factory-startup -P tools/blender/clean_car.py -- ^
-  --in assets-raw/fortuner_1kd/source/fortuner.glb --out public/cars/fortuner_1kd --tire 265/65R17 --flip
+"C:\Program Files\Blender Foundation\Blender 5.0lender.exe" -b --factory-startup -P tools/blender/clean_car.py -- --car fortuner_1kd
+node tools/pack-car.mjs fortuner_1kd
+"C:\Program Files\Blender Foundation\Blender 5.0lender.exe" -b --factory-startup -P tools/blender/preview.py -- public/cars/fortuner_1kd/race.glb shots/fortuner
 ```
 
-Read `public/cars/<id>/report.json` afterwards: wheelbase, track, overhangs and any warnings. `node tools/inspect-glb.mjs <file.glb>` lists nodes, materials and triangles. A car with no model in `public/cars/<id>/race.glb` shows as a gray **PLACEHOLDER** blockout.
+The first step cleans, splits wheels/lights/glass, decimates (race 110k / garage 200k triangles) and caps textures. The second applies Meshopt compression. The third renders QA images; run it before the pack step, because Blender cannot read Meshopt files. Read `public/cars/<id>/report.json`: wheelbase, track, overhangs, unmapped materials, warnings. A car without `public/cars/<id>/race.glb` shows as a gray **PLACEHOLDER**.
+
+## Night environment (optional HDRI)
+
+Drop an equirectangular `.hdr` at `public/env/night_strip.hdr` and it replaces the built-in procedural night sky for reflections. Without it the game uses the procedural one.
 
 ## Layout
 

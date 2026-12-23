@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import rivalsJson from '../../data/rivals.json';
+import modelsJson from '../../data/models.json';
+import type { PaintSpec } from '../render/materials';
 import { GameAudio } from '../audio/audio';
 import type { KeyValueStore, Lifecycle } from '../platform/types';
 import { buildBlockout, loadCarModel, type CarVisual } from '../render/car-rig';
 import { CameraDirector, SceneRenderer } from '../render/scene';
 import { Smoke } from '../render/smoke';
+import { setSharp } from '../render/post';
 import { buildTrack, LANE_Z, type Track } from '../render/track';
 import { loadCars, PHYSICS, tireRadiusM } from '../sim/data';
 import type { DriverSkill } from '../sim/driver';
@@ -28,6 +31,8 @@ interface RivalDef extends RivalInfo {
 }
 
 const RIVALS = rivalsJson.rivals as unknown as RivalDef[];
+const MODELS = modelsJson.cars as unknown as Record<string, { paint?: PaintSpec }>;
+const DEFAULT_PAINT: PaintSpec = { color: '#a9adb2', finish: 'metallic' };
 /** Phase 1 demo kit so the nitrous button can be tried. Phase 3 makes it a real part. */
 const DEMO_NITROUS = { nitrousKw: 35, nitrousBottleKg: 2.2 };
 const SMOKE_MAX: Record<Quality, number> = { low: 350, medium: 700, high: 1200 };
@@ -71,6 +76,8 @@ export class Game {
   private slipShownAt: number | null = null;
   private paused = false;
   private menuVisual: CarVisual | null = null;
+  private tips: THREE.Vector3[] = [];
+  private lastCamX = 0;
 
   constructor(store: KeyValueStore, lifecycle: Lifecycle, audio: GameAudio) {
     this.save = new SaveManager(store);
@@ -105,7 +112,8 @@ export class Game {
     this.track = buildTrack(this.renderer.quality);
     this.renderer.scene.add(this.track.group);
     this.smoke = new Smoke(SMOKE_MAX[this.renderer.quality]);
-    this.renderer.scene.add(this.smoke.points);
+    setSharp(this.smoke.mesh);
+    this.renderer.scene.add(this.smoke.mesh);
     progress(0.45, 'Checking car models');
     await Promise.all(this.cars.map(async (c) => {
       try {
@@ -128,7 +136,7 @@ export class Game {
     const front = car.drivetrain !== '4x2';
     if (this.realModels.has(car.id)) {
       try {
-        return await loadCarModel(`cars/${car.id}/race.glb`, front, true);
+        return await loadCarModel(`cars/${car.id}/race.glb`, front, true, MODELS[car.id]?.paint ?? DEFAULT_PAINT);
       } catch (e) {
         console.warn('Model failed, using placeholder', e);
       }
@@ -140,12 +148,14 @@ export class Game {
     this.menuVisual?.dispose();
     if (this.menuVisual) this.renderer.scene.remove(this.menuVisual.root);
     this.menuVisual = await this.visualFor(this.car(this.save.data.settings.carId));
+    setSharp(this.menuVisual.root);
     this.renderer.scene.add(this.menuVisual.root);
     this.menuVisual.update(-6, LANE_Z.player, 0, 0, 0, 0);
   }
 
   showMenu() {
     this.screen = 'menu';
+    if (this.renderer) this.renderer.blurPx = 0;
     this.audio.stopEngines();
     this.clearRace();
     void this.showMenuCar();
@@ -219,7 +229,10 @@ export class Game {
     this.eventCursor = 0;
     this.slipShownAt = null;
     this.visuals = await Promise.all(lanes.map((l, i) => this.visualFor(l.car, i === 1 ? 0x6f6f78 : undefined)));
-    for (const v of this.visuals) this.renderer.scene.add(v.root);
+    for (const v of this.visuals) {
+      setSharp(v.root);
+      this.renderer.scene.add(v.root);
+    }
     this.prevX = this.race.lanes.map((l) => l.vehicle.state.x);
     this.wheelAngle = this.race.lanes.map(() => [0, 0]);
     this.audio.setEngines(lanes.map((l) => l.car.engine.cylinders));
@@ -266,17 +279,25 @@ export class Game {
           break;
         case 'green':
           this.audio.beep(1320, 0.25, 0.22);
+          this.audio.crowdSwell(1);
           break;
         case 'redlight':
           if (e.lane === 0) this.audio.beep(220, 0.5, 0.25);
           break;
-        case 'shift':
+        case 'shift': {
           if (e.lane === 0) this.hud?.flashGrade(e.shift.grade);
+          // A puff of black on every shift as the fuel comes back in ahead of the boost.
+          const tip = this.tips[e.lane];
+          if (tip) this.smoke.burst(tip, 7, 0.55, race.lanes[e.lane]!.vehicle.state.v);
           break;
+        }
         case 'finish': {
           const won = race.lanes.length > 1 ? race.result().winner === e.lane && race.lanes.every((l) => l.finished || l.timer.slip.redLight) : false;
           this.track.boards[e.lane]!.draw(e.slip.quarterS, e.slip.quarterKmh, won || (e.lane === 0 && !race.lanes[1]?.finished));
-          if (e.lane === 0) this.director.set('finish');
+          if (e.lane === 0) {
+            this.director.set('finish');
+            this.audio.crowdSwell(0.8);
+          }
           break;
         }
       }
@@ -340,9 +361,9 @@ export class Game {
     } else if (this.menuVisual) {
       this.director.update(dt, { x: -6, z: LANE_Z.player, v: 0 }, null);
       this.menuVisual.update(-6, LANE_Z.player, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
+      this.menuVisual.updateLights(this.renderer.camera, false);
     }
     this.smoke.update(dt);
-    this.smoke.setViewportHeight(this.renderer.renderer.domElement.height, this.renderer.camera.fov);
     this.renderer.render(now);
     if (this.dev) this.drawDev();
   }
@@ -373,7 +394,9 @@ export class Game {
       wa[1] = (wa[1]! + (s.v / r) * dt) % (Math.PI * 2);
       const idleShake = s.v < 0.5 ? Math.sin(performance.now() * 0.001 * (s.engineRpm / 60) * Math.PI) * 0.0025 * (1.2 - s.load) : 0;
       vis.update(x - vis.frontTyreX, z, wa[0]!, wa[1]!, s.pitch, idleShake);
+      vis.updateLights(this.renderer.camera, s.v > 0.3 && s.load < 0.05 && race.phase !== 'racing');
       const tip = vis.exhaustTip.clone().add(new THREE.Vector3(x - vis.frontTyreX, 0, z));
+      this.tips[i] = tip;
       const rear = [new THREE.Vector3(x - vis.frontTyreX - 1.4, 0.25, z + 0.8), new THREE.Vector3(x - vis.frontTyreX - 1.4, 0.25, z - 0.8)];
       const idleHaze = s.v < 1 ? 0.04 : 0;
       this.smoke.emit(`car${i}`, dt, tip, rear, s.v, Math.max(idleHaze, s.smoke * (0.3 + s.load)), s.tireSmoke, SMOKE_MAX[this.renderer.quality] / 6);
@@ -387,7 +410,17 @@ export class Game {
         limiter: s.limiter,
         pan: i === 0 ? 0.1 : Math.max(-1, Math.min(1, rel / 25)),
         volume: i === 0 ? 0.75 : Math.min(0.6, 3.5 / Math.max(3, dist)),
+        shaftHz: (s.wheelOmega * lane.vehicle.tune.finalDrive) / (2 * Math.PI),
+        squeal: s.tireSmoke,
+        wind: i === 0 ? s.v : 0,
+        nitrous: s.nitrousActive,
       });
+      // Cold start: the starter cranks for the first second of the session, then it catches.
+      const last = audioParams[audioParams.length - 1]!;
+      if (race.t < 0.9) {
+        last.rpm = 160 + 120 * Math.sin(race.t * 40) ** 2 + (race.t > 0.6 ? (race.t - 0.6) * 2500 : 0);
+        last.load = 0.5;
+      }
     }
     this.audio.update(audioParams);
     // Camera: launch close-up for the first 1.3 s after green, then the chase cam.
@@ -395,6 +428,11 @@ export class Game {
     const px = race.player.vehicle.state.x - (this.visuals[0]?.frontTyreX ?? 2.7);
     const rx = race.lanes[1] ? race.lanes[1].vehicle.state.x - (this.visuals[1]?.frontTyreX ?? 2.7) : null;
     this.director.update(dt, { x: px, z: LANE_Z.player, v: player.v }, rx);
+    // Background motion blur follows how fast the camera is panning.
+    const camX = this.renderer.camera.position.x;
+    const pan = Math.abs(camX - this.lastCamX) / Math.max(1e-3, dt);
+    this.lastCamX = camX;
+    this.renderer.blurPx = this.director.mode === 'chase' ? Math.min(34, pan * 0.75) : 0;
   }
 
   private updateDev() {

@@ -1,76 +1,163 @@
 import * as THREE from 'three';
 
+/** 4x4 flipbook of billowing puffs, generated once from layered value noise. Frame = age. */
+function makeFlipbook(): THREE.CanvasTexture {
+  const N = 4, S = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = N * S;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(N * S, N * S);
+  const L = 64;
+  const lat = new Float32Array(L * L * 4);
+  let seed = 9;
+  for (let i = 0; i < lat.length; i++) lat[i] = (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const noise = (x: number, y: number, layer: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const at = (a: number, b: number) => lat[((((b % L) + L) % L) * L + (((a % L) + L) % L)) * 4 + layer]!;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    return (at(xi, yi) * (1 - u) + at(xi + 1, yi) * u) * (1 - v) + (at(xi, yi + 1) * (1 - u) + at(xi + 1, yi + 1) * u) * v;
+  };
+  for (let f = 0; f < N * N; f++) {
+    const t = f / (N * N - 1);
+    const ox = (f % N) * S, oy = Math.floor(f / N) * S;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const dx = (x - S / 2) / (S / 2), dy = (y - S / 2) / (S / 2);
+        const r = Math.sqrt(dx * dx + dy * dy);
+        // The puff expands and loosens with age.
+        const sc = 3 + t * 2;
+        let n = 0, amp = 0.5;
+        for (let o = 0; o < 4; o++) {
+          n += noise(dx * sc * (1 << o) + f * 0.7 + 10, dy * sc * (1 << o) - f * 0.4 + 10, o) * amp;
+          amp *= 0.5;
+        }
+        const edge = 0.55 + 0.4 * n - t * 0.15;
+        let a = Math.max(0, Math.min(1, (edge - r) / 0.35));
+        a *= 0.55 + 0.6 * n;
+        a *= 1 - t * 0.35;
+        // Baked lighting: lit from above, darker underneath.
+        const lit = 0.75 + 0.175 * -dy + 0.25 * (n - 0.5);
+        const i = ((oy + y) * N * S + (ox + x)) * 4;
+        const v = Math.max(0, Math.min(255, lit * 255));
+        img.data[i] = v;
+        img.data[i + 1] = v;
+        img.data[i + 2] = v;
+        img.data[i + 3] = Math.max(0, Math.min(255, a * 255));
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /**
- * Pooled soft-particle smoke. Exhaust smoke density comes from the sim's AFR-based smoke value;
- * tyre smoke from wheel slip. Phase 1 version: soft round sprites with growth, rise, drift and fade.
- * Phase 2 replaces the sprite with a lit flipbook and half-resolution rendering.
+ * Pooled smoke on camera-facing instanced quads (no point-size cap, so big close-up clouds work on iPhone).
+ * Exhaust density comes from the sim's AFR smoke value, tyre smoke from wheel slip. Particles billow
+ * (flipbook), grow, rise, drift with the wind, linger, fade into the ground with no hard edge, and pick up
+ * the warm colour of the light poles they pass.
  */
 export class Smoke {
-  readonly points: THREE.Points;
+  readonly mesh: THREE.Mesh;
+  private readonly geo: THREE.InstancedBufferGeometry;
   private readonly pos: Float32Array;
   private readonly vel: Float32Array;
   private readonly age: Float32Array;
   private readonly life: Float32Array;
   private readonly size0: Float32Array;
   private readonly grow: Float32Array;
-  private readonly shade: Float32Array;
+  private readonly shade0: Float32Array;
   private readonly alpha0: Float32Array;
-  private readonly sizeAttr: THREE.BufferAttribute;
-  private readonly alphaAttr: THREE.BufferAttribute;
-  private readonly shadeAttr: THREE.BufferAttribute;
+  private readonly rotS: Float32Array;
+  private readonly aPos: THREE.InstancedBufferAttribute;
+  private readonly aSize: THREE.InstancedBufferAttribute;
+  private readonly aAlpha: THREE.InstancedBufferAttribute;
+  private readonly aShade: THREE.InstancedBufferAttribute;
+  private readonly aFrame: THREE.InstancedBufferAttribute;
+  private readonly aRot: THREE.InstancedBufferAttribute;
   private next = 0;
   private carry = new Map<string, number>();
+  private readonly tmp = new THREE.Vector3();
 
   constructor(readonly max: number) {
-    const geo = new THREE.BufferGeometry();
+    this.geo = new THREE.InstancedBufferGeometry();
+    const base = new THREE.PlaneGeometry(1, 1);
+    this.geo.index = base.index;
+    this.geo.setAttribute('position', base.getAttribute('position'));
+    this.geo.setAttribute('uv', base.getAttribute('uv'));
+    const mk = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage);
+    this.aPos = mk(3);
+    this.aSize = mk(1);
+    this.aAlpha = mk(1);
+    this.aShade = mk(1);
+    this.aFrame = mk(1);
+    this.aRot = mk(1);
+    this.geo.setAttribute('iPos', this.aPos);
+    this.geo.setAttribute('iSize', this.aSize);
+    this.geo.setAttribute('iAlpha', this.aAlpha);
+    this.geo.setAttribute('iShade', this.aShade);
+    this.geo.setAttribute('iFrame', this.aFrame);
+    this.geo.setAttribute('iRot', this.aRot);
+    this.geo.instanceCount = max;
     this.pos = new Float32Array(max * 3);
     this.vel = new Float32Array(max * 3);
     this.age = new Float32Array(max).fill(1e9);
     this.life = new Float32Array(max).fill(1);
     this.size0 = new Float32Array(max);
     this.grow = new Float32Array(max);
-    this.shade = new Float32Array(max);
+    this.shade0 = new Float32Array(max);
     this.alpha0 = new Float32Array(max);
-    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.sizeAttr = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
-    this.alphaAttr = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
-    this.shadeAttr = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('size', this.sizeAttr);
-    geo.setAttribute('alpha', this.alphaAttr);
-    geo.setAttribute('shade', this.shadeAttr);
+    this.rotS = new Float32Array(max);
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uScale: { value: 400 } },
+      uniforms: {
+        tFlip: { value: makeFlipbook() },
+        uAmbient: { value: new THREE.Color(0.16, 0.17, 0.2) },
+        uWarm: { value: new THREE.Color(1.0, 0.78, 0.5) },
+        uPoleStep: { value: 40 },
+        uPoleStart: { value: -50 },
+      },
       vertexShader: `
-        attribute float size; attribute float alpha; attribute float shade;
-        varying float vA; varying float vS; uniform float uScale;
+        attribute vec3 iPos; attribute float iSize; attribute float iAlpha; attribute float iShade; attribute float iFrame; attribute float iRot;
+        varying vec2 vUv; varying float vA; varying float vS; varying float vY; varying float vWarm;
+        uniform float uPoleStep; uniform float uPoleStart;
         void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = size * uScale / -mv.z;
-          vA = alpha; vS = shade;
+          vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          float c = cos(iRot), s = sin(iRot);
+          vec2 p = vec2(position.x * c - position.y * s, position.x * s + position.y * c);
+          vec3 world = iPos + (right * p.x + up * p.y) * iSize;
+          vY = world.y;
+          // Near a light pole the smoke catches warm floodlight.
+          float d = mod(world.x - uPoleStart, uPoleStep);
+          d = min(d, uPoleStep - d) / (uPoleStep * 0.5);
+          vWarm = (1.0 - smoothstep(0.0, 0.7, d)) * 0.6;
+          float f = floor(iFrame);
+          vUv = (uv + vec2(mod(f, 4.0), 3.0 - floor(f / 4.0))) / 4.0;
+          vA = iAlpha; vS = iShade;
+          gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
         }`,
       fragmentShader: `
-        varying float vA; varying float vS;
+        uniform sampler2D tFlip; uniform vec3 uAmbient; uniform vec3 uWarm;
+        varying vec2 vUv; varying float vA; varying float vS; varying float vY; varying float vWarm;
         void main() {
-          vec2 d = gl_PointCoord - 0.5;
-          float r = length(d) * 2.0;
-          if (r > 1.0) discard;
-          float soft = pow(1.0 - r, 2.2);
-          // Lumpy edge so it reads as smoke, not a disc.
-          float n = sin(d.x * 19.0 + vS * 40.0) * sin(d.y * 17.0 - vS * 30.0) * 0.18;
-          float a = clamp(soft + n * soft, 0.0, 1.0) * vA;
-          vec3 c = mix(vec3(0.05, 0.05, 0.055), vec3(0.82, 0.82, 0.84), vS);
-          gl_FragColor = vec4(c, a);
+          vec4 t = texture2D(tFlip, vUv);
+          // Soft where it meets the ground: no hard intersection line.
+          float ground = smoothstep(0.0, 0.45, vY);
+          float a = t.a * vA * ground;
+          if (a < 0.003) discard;
+          vec3 smokeCol = mix(vec3(0.05, 0.05, 0.055), vec3(0.78, 0.78, 0.8), vS);
+          vec3 light = uAmbient + uWarm * vWarm;
+          vec3 col = smokeCol * t.rgb * (light * 2.2 + 0.25);
+          gl_FragColor = vec4(col, a);
+          #include <colorspace_fragment>
         }`,
     });
-    this.points = new THREE.Points(geo, mat);
-    this.points.frustumCulled = false;
-  }
-
-  setViewportHeight(px: number, fovDeg: number) {
-    (this.points.material as THREE.ShaderMaterial).uniforms.uScale!.value = px / (2 * Math.tan((fovDeg * Math.PI) / 360));
+    this.mesh = new THREE.Mesh(this.geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 5;
   }
 
   private spawn(p: THREE.Vector3, v: THREE.Vector3, life: number, size: number, grow: number, shade: number, alpha: number) {
@@ -82,56 +169,80 @@ export class Smoke {
     this.life[i] = life;
     this.size0[i] = size;
     this.grow[i] = grow;
-    this.shade[i] = shade;
+    this.shade0[i] = shade;
     this.alpha0[i] = alpha;
+    this.rotS[i] = Math.random() * Math.PI * 2;
   }
 
   /**
    * Emit for one car this frame. `density` 0..1 from the sim (black exhaust), `tire` 0..1 (white tyre smoke).
+   * Exhaust exits backwards out of the pipe; tyre smoke rolls out low and wide behind the driven wheels.
    */
   emit(key: string, dt: number, exhaust: THREE.Vector3, rearWheels: THREE.Vector3[], carVel: number, density: number, tire: number, rate: number) {
-    const k = this.carry.get(key) ?? 0;
-    let budget = k + dt * rate * (density * 1.2 + tire * 1.6);
-    const tmp = new THREE.Vector3();
+    let budget = (this.carry.get(key) ?? 0) + dt * rate * (density * 1.3 + tire * 1.8);
+    const v = this.tmp;
     while (budget >= 1) {
       budget -= 1;
       if (Math.random() < density / Math.max(1e-3, density + tire)) {
-        tmp.set(-1.5 - Math.random() * 1.5 + carVel * 0.55, 0.15 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8);
-        this.spawn(exhaust, tmp, 2 + Math.random() * 2, 0.4, 1.8 + density * 1.8, 0.05 + 0.1 * Math.random(), 0.06 + 0.4 * density);
+        v.set(carVel * 0.6 - 2.5 - Math.random() * 2, 0.2 + Math.random() * 0.6, (Math.random() - 0.5) * 1.2);
+        this.spawn(exhaust, v, 2.2 + Math.random() * 2.5, 0.35 + density * 0.3, 1.4 + density * 2.2, 0.06 * Math.random(), 0.05 + 0.5 * density);
       } else {
         const w = rearWheels[Math.floor(Math.random() * rearWheels.length)]!;
-        tmp.set(-2 - Math.random() * 2 + carVel * 0.6, 0.2 + Math.random() * 0.4, (Math.random() - 0.5) * 2.2);
-        this.spawn(w, tmp, 3 + Math.random() * 2.5, 0.9, 2.4, 0.85 + Math.random() * 0.15, 0.13 * Math.min(1, tire + 0.25));
+        v.set(carVel * 0.55 - 1.5 - Math.random() * 2.5, 0.15 + Math.random() * 0.35, (Math.random() - 0.5) * 2.6);
+        this.spawn(w, v, 3.5 + Math.random() * 3, 0.9, 2.6, 0.85 + Math.random() * 0.15, 0.16 * Math.min(1, tire + 0.25));
       }
     }
     this.carry.set(key, budget);
   }
 
-  update(dt: number, wind = 0.4) {
-    const sizes = this.sizeAttr.array as Float32Array;
-    const alphas = this.alphaAttr.array as Float32Array;
-    const shades = this.shadeAttr.array as Float32Array;
+  /** One-off cloud: a shift puff or the launch hit before the turbo spools. */
+  burst(at: THREE.Vector3, count: number, density: number, carVel: number) {
+    const v = this.tmp;
+    for (let k = 0; k < count; k++) {
+      v.set(carVel * 0.5 - 1 - Math.random() * 2, 0.3 + Math.random() * 0.7, (Math.random() - 0.5) * 1.4);
+      this.spawn(at, v, 1.8 + Math.random() * 1.5, 0.4, 1.8 + density * 1.5, 0.05, 0.12 + 0.4 * density);
+    }
+  }
+
+  update(dt: number, wind = 0.5) {
+    const P = this.aPos.array as Float32Array;
+    const S = this.aSize.array as Float32Array;
+    const A = this.aAlpha.array as Float32Array;
+    const H = this.aShade.array as Float32Array;
+    const F = this.aFrame.array as Float32Array;
+    const R = this.aRot.array as Float32Array;
+    const drag = Math.exp(-dt * 1.4);
     for (let i = 0; i < this.max; i++) {
       const a = (this.age[i]! += dt);
       const life = this.life[i]!;
-      if (a >= life) { alphas[i] = 0; sizes[i] = 0; continue; }
-      const t = a / life;
-      const drag = Math.exp(-dt * 1.6);
       const j = i * 3;
-      this.vel[j] = this.vel[j]! * drag + wind * dt * 0.6;
-      this.vel[j + 1] = this.vel[j + 1]! * drag + 0.35 * dt;
-      this.vel[j + 2] = this.vel[j + 2]! * drag;
+      if (a >= life) {
+        A[i] = 0;
+        S[i] = 0;
+        continue;
+      }
+      const t = a / life;
+      this.vel[j] = this.vel[j]! * drag + wind * dt * 0.7;
+      this.vel[j + 1] = this.vel[j + 1]! * drag + 0.28 * dt;
+      this.vel[j + 2] = this.vel[j + 2]! * drag + 0.12 * dt;
       this.pos[j] = this.pos[j]! + this.vel[j]! * dt;
-      this.pos[j + 1] = Math.max(0.15, this.pos[j + 1]! + this.vel[j + 1]! * dt);
+      this.pos[j + 1] = Math.max(0.05, this.pos[j + 1]! + this.vel[j + 1]! * dt);
       this.pos[j + 2] = this.pos[j + 2]! + this.vel[j + 2]! * dt;
-      sizes[i] = this.size0[i]! + this.grow[i]! * Math.sqrt(a);
-      alphas[i] = this.alpha0[i]! * (t < 0.08 ? t / 0.08 : 1 - Math.pow((t - 0.08) / 0.92, 1.4));
-      shades[i] = this.shade[i]!;
+      P[j] = this.pos[j]!;
+      P[j + 1] = this.pos[j + 1]!;
+      P[j + 2] = this.pos[j + 2]!;
+      S[i] = this.size0[i]! + this.grow[i]! * Math.sqrt(a);
+      A[i] = this.alpha0[i]! * (t < 0.06 ? t / 0.06 : Math.pow(1 - (t - 0.06) / 0.94, 1.3));
+      H[i] = this.shade0[i]! + t * 0.25;
+      F[i] = Math.min(15, t * 16);
+      R[i] = this.rotS[i]! + a * 0.25;
     }
-    (this.points.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
-    this.sizeAttr.needsUpdate = true;
-    this.alphaAttr.needsUpdate = true;
-    this.shadeAttr.needsUpdate = true;
+    this.aPos.needsUpdate = true;
+    this.aSize.needsUpdate = true;
+    this.aAlpha.needsUpdate = true;
+    this.aShade.needsUpdate = true;
+    this.aFrame.needsUpdate = true;
+    this.aRot.needsUpdate = true;
   }
 
   clear() {

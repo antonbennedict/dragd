@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import type { Quality } from '../game/save';
+import { BackgroundBlur } from './post';
 
 export interface RenderStats {
   fps: number;
@@ -27,6 +29,10 @@ export class SceneRenderer {
   private frames: number[] = [];
   private slowSince: number | null = null;
   private envTarget: THREE.WebGLRenderTarget | null = null;
+  private readonly blur = new BackgroundBlur();
+  /** Background blur length in screen pixels; set each frame from car speed. */
+  blurPx = 0;
+  envSource: 'procedural' | 'hdri' = 'procedural';
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
@@ -66,48 +72,86 @@ export class SceneRenderer {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Night sky + stadium light panels baked into a PMREM so paint and chrome get real reflections. */
+  /**
+   * Night sky + sodium-lit horizon + floodlight panels baked into a PMREM, so paint and chrome get
+   * real reflections. A real HDRI at public/env/night_strip.hdr replaces it when present.
+   */
   private buildEnvironment() {
     const envScene = new THREE.Scene();
     const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(50, 32, 16),
+      new THREE.SphereGeometry(50, 48, 24),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
-        uniforms: {},
         vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-        fragmentShader: `varying vec3 vP; void main(){ float h = normalize(vP).y;
-          vec3 top = vec3(0.012,0.014,0.03); vec3 hor = vec3(0.16,0.11,0.07); vec3 gnd = vec3(0.03,0.03,0.032);
-          vec3 c = h > 0.0 ? mix(hor, top, pow(h, 0.45)) : mix(hor*0.5, gnd, pow(-h, 0.4));
+        fragmentShader: `varying vec3 vP; void main(){ vec3 d = normalize(vP); float h = d.y;
+          vec3 top = vec3(0.010,0.012,0.028); vec3 hor = vec3(0.20,0.12,0.06); vec3 gnd = vec3(0.025,0.024,0.024);
+          vec3 c = h > 0.0 ? mix(hor, top, pow(h, 0.35)) : mix(hor * 0.45, gnd, pow(-h, 0.35));
+          // Asphalt reflects a faint warm band near the horizon.
+          c += vec3(0.05,0.035,0.02) * exp(-abs(h) * 18.0);
           gl_FragColor = vec4(c, 1.0); }`,
       }),
     );
     envScene.add(sky);
-    const panel = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.93, 0.8).multiplyScalar(14) });
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.4), panel);
-      p.position.set(Math.cos(a) * 30, 16, Math.sin(a) * 30);
+    const panel = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.9, 0.72).multiplyScalar(18) });
+    const cool = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 1).multiplyScalar(9) });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.1), i % 3 === 0 ? cool : panel);
+      p.position.set(Math.cos(a) * 30, 13 + (i % 2) * 4, Math.sin(a) * 30);
       p.lookAt(0, 0, 0);
       envScene.add(p);
     }
+    // A long soft strip overhead: gives the roof and hood a clean highlight line.
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(40, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.85).multiplyScalar(2.2) }));
+    strip.position.set(0, 25, 0);
+    strip.rotation.x = Math.PI / 2;
+    envScene.add(strip);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envTarget?.dispose();
-    this.envTarget = pmrem.fromScene(envScene, 0.02);
+    this.envTarget = pmrem.fromScene(envScene, 0.015);
     this.scene.environment = this.envTarget.texture;
     pmrem.dispose();
+    this.envSource = 'procedural';
+    void this.tryHdri();
 
-    this.scene.background = new THREE.Color(0x06070b);
-    this.scene.fog = new THREE.Fog(0x07080c, 120, 650);
+    this.scene.background = new THREE.Color(0x05060a);
+    this.scene.fog = new THREE.Fog(0x07080c, 140, 700);
     for (const l of this.scene.children.filter((c) => (c as THREE.Light).isLight)) this.scene.remove(l);
-    this.scene.add(new THREE.HemisphereLight(0x9aa6c0, 0x1a1712, 0.35));
-    const key = new THREE.DirectionalLight(0xfff0dc, 1.6);
-    key.position.set(-20, 30, 25);
+    const hemi = new THREE.HemisphereLight(0x8d9ab8, 0x1d1813, 0.32);
+    hemi.layers.enableAll();
+    this.scene.add(hemi);
+    // Main floodlight: high, warm, from the camera side, so the side of the car the player sees is lit.
+    const key = new THREE.DirectionalLight(0xffe7c4, 1.7);
+    key.position.set(-15, 28, 30);
+    key.layers.enableAll();
     this.scene.add(key);
+    // Cool rim from behind the cars to separate them from the dark wall.
+    const rim = new THREE.DirectionalLight(0xb8c8ff, 0.7);
+    rim.position.set(10, 12, -30);
+    rim.layers.enableAll();
+    this.scene.add(rim);
+  }
+
+  private async tryHdri() {
+    // Only if a real file is there (dev servers answer missing files with index.html).
+    const head = await fetch('env/night_strip.hdr', { method: 'HEAD' }).catch(() => null);
+    if (!head?.ok || (head.headers.get('content-type') ?? '').includes('html')) return;
+    new RGBELoader().load('env/night_strip.hdr', (tex) => {
+      if (!tex.image) return;
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      this.envTarget?.dispose();
+      this.envTarget = pmrem.fromEquirectangular(tex);
+      this.scene.environment = this.envTarget.texture;
+      tex.dispose();
+      pmrem.dispose();
+      this.envSource = 'hdri';
+    }, undefined, () => { /* no HDRI dropped in: keep the procedural one */ });
   }
 
   render(now: number) {
     if (this.contextLost) return;
-    this.renderer.render(this.scene, this.camera);
+    this.blur.render(this.renderer, this.scene, this.camera, this.quality === 'low' ? 0 : this.blurPx);
     this.trackFps(now);
   }
 

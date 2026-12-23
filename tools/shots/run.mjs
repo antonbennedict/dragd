@@ -23,7 +23,7 @@ await page.locator('.boot').click();
 await page.waitForSelector('.menu');
 await page.waitForTimeout(1500);
 await shot('02-menu');
-await page.getByRole('button', { name: 'Race', exact: true }).click();
+await page.getByRole('button', { name: process.env.SOLO ? 'Test and Tune' : 'Race', exact: true }).click();
 await page.waitForSelector('.hud');
 await page.waitForTimeout(500);
 // Burnout: brake + gas (line lock).

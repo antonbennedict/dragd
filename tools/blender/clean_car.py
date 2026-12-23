@@ -21,15 +21,21 @@ from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
-ap.add_argument("--in", dest="inp", required=True)
-ap.add_argument("--out", required=True)
-ap.add_argument("--tire", default="265/65R17")
-ap.add_argument("--race-tris", type=int, default=70000)
-ap.add_argument("--garage-tris", type=int, default=200000)
-ap.add_argument("--flip", action="store_true", help="Turn the car 180 degrees after auto-orientation (when a model reuses its headlight material at the rear).")
+ap.add_argument("--car", required=True, help="car id in data/models.json")
+ap.add_argument("--root", default=".", help="project root")
 args = ap.parse_args(argv)
+ROOT = os.path.abspath(args.root)
+CFG = json.load(open(os.path.join(ROOT, "data/models.json"), encoding="utf-8"))["cars"][args.car]
+CAR = next(c for c in json.load(open(os.path.join(ROOT, "data/cars.json"), encoding="utf-8"))["cars"] if c["id"] == args.car)
+args.inp = os.path.join(ROOT, CFG["source"])
+args.out = os.path.join(ROOT, "public/cars", args.car)
+args.tire = CAR["tire"]
+args.race_tris = CFG.get("raceTris", 85000)
+args.garage_tris = CFG.get("garageTris", 200000)
+args.flip = CFG.get("flip", False)
+MATERIAL_MAP = CFG.get("materials", {})
 
-report = {"input": args.inp, "warnings": []}
+report = {"car": args.car, "input": CFG["source"], "credit": CFG.get("credit"), "warnings": []}
 
 def tire_radius(size):
     m = re.match(r"(\d+)/(\d+)R(\d+)", size)
@@ -55,6 +61,28 @@ for o in list(bpy.context.scene.objects):
     if o.type != "MESH":
         bpy.data.objects.remove(o)
 car.name = "car_src"
+
+# ---------- materials: map to contract names first (grouping below relies on them) ----------
+canonical = {}
+renamed = {}
+for i, slot in enumerate(car.material_slots):
+    m = slot.material
+    if not m:
+        continue
+    src = m.name
+    target = MATERIAL_MAP.get(src) or MATERIAL_MAP.get(re.sub(r"\.\d+$", "", src))
+    if not target:
+        continue
+    if target in canonical:
+        slot.material = canonical[target]
+    else:
+        m.name = target
+        canonical[target] = m
+    renamed[src] = target
+report["material_renames"] = renamed
+unmapped = sorted({s.material.name for s in car.material_slots if s.material and s.material.name not in canonical})
+if unmapped:
+    report["warnings"].append("Materials without a contract mapping (rendered as-is): " + ", ".join(unmapped))
 report["source_triangles"] = sum(len(p.vertices) - 2 for p in car.data.polygons)
 
 def mat_centroid(obj, pattern):
@@ -77,7 +105,7 @@ size = mx - mn
 if size.y > size.x:
     car.data.transform(Matrix.Rotation(math.radians(-90), 4, "Z"))
     report["rotated"] = "-90 about Z (length was on Y)"
-front = mat_centroid(car, r"headlight|grille|front")
+front = mat_centroid(car, r"^light$|headlight|grille|front")
 mn, mx = data_bounds(car)
 if front is None:
     report["warnings"].append("No headlight/grille material found; front direction guessed as +X.")
@@ -156,10 +184,9 @@ def dominant_material(o):
     return m.name if m else ""
 
 GROUPS = [
-    ("glass", r"windows?_glass|^glass|filmglass"),
-    ("lights_f", r"headlight|orange_glass|signal"),
-    ("lights_r", r"red_glass|tail|brake_light|^red\b"),
-    ("interior", r"interior|leather|seat|dash|grey_interior"),
+    ("glass", r"^glass$|windows?_glass|filmglass"),
+    ("lights_f", r"^light|headlight|orange_glass|signal|red_glass|tail"),
+    ("interior", r"^interior$|leather|seat|dash"),
 ]
 buckets = {k: [] for k in ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "glass", "lights_f", "lights_r", "interior", "body"]}
 exhaust_pts = []
@@ -171,14 +198,33 @@ for o in parts:
     if placed:
         continue
     mname = dominant_material(o)
-    if re.search(r"exh?u?st", mname, re.I):
+    if re.search(r"exh?au?st", mname, re.I):
         a, b = world_bb(o); exhaust_pts.append((a, b))
     for g, pat in GROUPS:
         if re.search(pat, mname, re.I):
             if g in ("lights_f", "lights_r"):
-                # Models often reuse one lens material front and back: split lights by position.
+                # Models often reuse one lens material front and back (and for cabin lamps):
+                # a real lamp sits near the nose or the tail, so split by position.
                 a, b = world_bb(o)
-                g = "lights_f" if (a.x + b.x) / 2 > 0 else "lights_r"
+                cx = (a.x + b.x) / 2
+                half = (mx.x - mn.x) / 2
+                # Side glass that reuses the lens material faces sideways and sits high.
+                area = sum(pf.area for pf in o.data.polygons) or 1.0
+                ny = sum(abs(pf.normal.y) * pf.area for pf in o.data.polygons) / area
+                # Large and high = a window (e.g. the tailgate glass); real lamps up there are small.
+                side_glass = (ny > 0.8 and (a.z + b.z) / 2 > 1.1) or ((a.z + b.z) / 2 > 1.15 and area > 0.08)
+                if side_glass and "glass" in canonical:
+                    # It is a window: give it the window material.
+                    gm = canonical["glass"]
+                    if gm.name not in o.data.materials:
+                        o.data.materials.append(gm)
+                    gi = list(o.data.materials).index(gm)
+                    for pf in o.data.polygons:
+                        pf.material_index = gi
+                if abs(cx) < half - 0.85 or side_glass:
+                    g = "glass" if side_glass else "body"
+                else:
+                    g = "lights_f" if cx > 0 else "lights_r"
             buckets[g].append(o); placed = True; break
     if not placed:
         buckets["body"].append(o)
@@ -213,21 +259,6 @@ else:
 bpy.ops.object.empty_add(type="PLAIN_AXES", location=tip)
 bpy.context.active_object.name = "exhaust_tip"
 
-# ---------- materials ----------
-MAT_MAP = [
-    ("paint", r"carpaint|car_paint|body_paint|paint"),
-    ("glass", r"windows?_glass|filmglass"),
-    ("chrome", r"chrome|mirror|titanium"),
-    ("light", r"headlight|red_glass|orange_glass|signal"),
-    ("rubber", r"tire|tyre|rubber"),
-    ("plastic", r"plasticblack|preto_fosco|black(?!_metallic)"),
-]
-renamed = {}
-for m in bpy.data.materials:
-    for new, pat in MAT_MAP:
-        if re.search(pat, m.name, re.I) and new not in renamed.values():
-            renamed[m.name] = new; m.name = new; break
-report["material_renames"] = renamed
 missing_mats = [n for n in ["paint", "glass", "chrome", "plastic", "rubber", "light"] if n not in bpy.data.materials]
 if missing_mats:
     report["warnings"].append("Contract materials not found: " + ", ".join(missing_mats))
@@ -236,27 +267,90 @@ if missing_mats:
 def tri_count():
     return sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
 
-def export(path, target):
-    total = tri_count()
-    ratio = min(1.0, target / max(total, 1))
-    for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
-        r = ratio
-        if o.name.startswith("wheel_"):
-            r = min(1.0, ratio * 1.6)  # wheels are always on screen and spin: keep them rounder
-        if o.name == "interior":
-            r = ratio * 0.5
-        if r < 1.0:
-            mod = o.modifiers.new("dec", "DECIMATE"); mod.ratio = r; mod.use_collapse_triangulate = True
+def tris(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+def budgets(target):
+    """Split the triangle budget: wheels and lights stay crisp, the interior (behind tint) gets little."""
+    objs = {o.name: o for o in bpy.context.scene.objects if o.type == "MESH"}
+    fixed = {}
+    for n in objs:
+        if n.startswith("wheel_"):
+            fixed[n] = target * 0.038
+        elif n == "interior":
+            fixed[n] = target * 0.02
+        elif n in ("lights_f", "lights_r"):
+            fixed[n] = target * 0.025
+        elif n == "glass":
+            fixed[n] = tris(objs[n])
+    left = max(target * 0.3, target - sum(fixed.values()))
+    out = {}
+    for n, o in objs.items():
+        t = fixed.get(n, left)
+        out[n] = min(1.0, t / max(1, tris(o)))
+    return out
+
+# Rebuild normals once on the source: imported custom normals smear badly after decimation.
+for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    try:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    except Exception:
+        pass
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+
+def evaluated_tris(o):
+    dg = bpy.context.evaluated_depsgraph_get()
+    m = o.evaluated_get(dg).to_mesh()
+    n = sum(len(p.vertices) - 2 for p in m.polygons)
+    o.evaluated_get(dg).to_mesh_clear()
+    return n
+
+def cap_textures(max_px):
+    for img in bpy.data.images:
+        w, h = img.size[:]
+        if max(w, h) > max_px:
+            k = max_px / max(w, h)
+            img.scale(max(1, int(w * k)), max(1, int(h * k)))
+
+def export(path, target, max_tex):
+    cap_textures(max_tex)
+    ratios = budgets(target)
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    for o in meshes:
+        want = ratios[o.name] * tris(o)
+        if ratios[o.name] < 1.0:
+            # 1) planar dissolve: drops near-flat triangles without changing the silhouette.
+            pl = o.modifiers.new("planar", "DECIMATE")
+            pl.decimate_type = "DISSOLVE"
+            pl.angle_limit = math.radians(1.2)
+            pl.delimit = {"NORMAL", "MATERIAL", "SEAM", "SHARP", "UV"}
+            tri = o.modifiers.new("tri", "TRIANGULATE")
+            after = evaluated_tris(o)
+            # 2) collapse only what is left over the budget.
+            r = min(1.0, want / max(1, after))
+            if r < 1.0:
+                mod = o.modifiers.new("dec", "DECIMATE")
+                mod.ratio = r
+                mod.use_collapse_triangulate = True
+                mod.use_symmetry = False
+                mod.symmetry_axis = "Y"
+            ratios[o.name] = r
+        wn = o.modifiers.new("wn", "WEIGHTED_NORMAL")
+        wn.keep_sharp = True
+        wn.weight = 60
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True,
                               export_image_format="WEBP", export_draco_mesh_compression_enable=False)
-    for o in bpy.context.scene.objects:
-        for m in list(getattr(o, "modifiers", [])):
+    for o in meshes:
+        for m in list(o.modifiers):
             o.modifiers.remove(m)
-    return ratio
+    return {k: round(v, 4) for k, v in ratios.items()}
 
 os.makedirs(args.out, exist_ok=True)
-report["garage_ratio"] = export(os.path.join(args.out, "garage.glb"), args.garage_tris)
-report["race_ratio"] = export(os.path.join(args.out, "race.glb"), args.race_tris)
+report["garage_ratios"] = export(os.path.join(args.out, "garage.glb"), args.garage_tris, 2048)
+report["race_ratios"] = export(os.path.join(args.out, "race.glb"), args.race_tris, 1024)
 with open(os.path.join(args.out, "report.json"), "w") as f:
     json.dump(report, f, indent=2)
 print("CLEAN_CAR_DONE", json.dumps(report))
