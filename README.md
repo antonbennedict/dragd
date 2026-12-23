@@ -48,7 +48,7 @@ Menu → **Garage**. Tabs:
 - **ECU**: three maps per car. Easy mode is Stock or Stage 1–3 (Stage 2 and 3 need parts) and never pushes a part past its warning line. Pro mode gives you every slider, including past the limits.
 - **Dyno**: run a pull on any map, with or without nitrous. Gray is the previous pull (or the stock car), amber is this one.
 - **Look**: paint, two-tone, wrap, number and stickers, rim colour, ride height and camber, tint and headlights, exhaust exit. Preview is free; **Apply** charges for what changed.
-- **Service**: health of the six components and what is stressing them. Only parts marked **Over** wear, once per run, and repairs cost cash.
+- **Repair**: health of the six components and what is stressing them. Only parts marked **Over** wear, once per run, and repairs cost cash.
 
 Hold **Rev** to free-rev the engine. For testing, set **Parts: Free (testing)** in the menu so nothing costs cash. Tuning values live in `data/parts.json`, `data/looks.json` and `data/economy.json`.
 
