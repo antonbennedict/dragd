@@ -31,12 +31,13 @@ Not testable yet without real hosting: Add to Home Screen + offline play. The se
 Raw downloads go in `assets-raw/<car_id>/` (git-ignored). Each car has an entry in `data/models.json`: source file, triangle budgets, paint, and a map from the model's material names to the contract names (`paint`, `glass`, `chrome`, `plastic`, `rubber`, `rim`, `light`...). Then:
 
 ```
-"C:\Program Files\Blender Foundation\Blender 5.0lender.exe" -b --factory-startup -P tools/blender/clean_car.py -- --car fortuner_1kd
+set BLENDER="C:\Program Files\Blender Foundation\Blender 5.0\blender.exe"
+%BLENDER% -b --factory-startup -P tools/blender/clean_car.py -- --car fortuner_1kd
+%BLENDER% -b --factory-startup -P tools/blender/preview.py -- public/cars/fortuner_1kd/race.glb shots/fortuner
 node tools/pack-car.mjs fortuner_1kd
-"C:\Program Files\Blender Foundation\Blender 5.0lender.exe" -b --factory-startup -P tools/blender/preview.py -- public/cars/fortuner_1kd/race.glb shots/fortuner
 ```
 
-The first step cleans, splits wheels/lights/glass, decimates (race 110k / garage 200k triangles) and caps textures. The second applies Meshopt compression. The third renders QA images; run it before the pack step, because Blender cannot read Meshopt files. Read `public/cars/<id>/report.json`: wheelbase, track, overhangs, unmapped materials, warnings. A car without `public/cars/<id>/race.glb` shows as a gray **PLACEHOLDER**.
+The first step cleans, splits wheels/lights/glass, decimates (race 110k / garage 200k triangles) and caps textures. The second renders QA images (before packing: Blender cannot read Meshopt files). The third applies Meshopt compression. Read `public/cars/<id>/report.json`: wheelbase, track, overhangs, unmapped materials, warnings. A car without `public/cars/<id>/race.glb` shows as a gray **PLACEHOLDER**.
 
 ## Night environment (optional HDRI)
 
