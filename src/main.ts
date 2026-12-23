@@ -33,4 +33,14 @@ game.init((p, label) => boot.setProgress(p, label)).then(() => boot.ready()).cat
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+  // Tell the player once the whole game is stored on the phone.
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if ((e.data as { type?: string } | null)?.type !== 'offline-ready') return;
+    const t = document.createElement('div');
+    t.className = 'toast show';
+    t.setAttribute('role', 'status');
+    t.textContent = 'Ready to play offline';
+    document.body.append(t);
+    setTimeout(() => t.remove(), 3500);
+  });
 }

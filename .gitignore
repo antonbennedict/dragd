@@ -6,3 +6,5 @@ public/cars/
 *.log
 # Screenshots show the licensed model; keep them local.
 shots/
+# Local HTTPS certificate for npm run phone (private key: never commit).
+.cert/

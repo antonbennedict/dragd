@@ -18,13 +18,22 @@ Diesel SUV drag racing for iPhone (Home Screen web app). Three.js + TypeScript +
 
 Keyboard (desktop): **W/↑** gas, **S/↓** brake (line-lock in the burnout), **E/Space/→** shift up, **Q/←** shift down, **N** nitrous.
 
-## Test on your iPhone (Phase 1)
+## Install on your iPhone Home Screen (private, offline)
 
-1. PC and iPhone on the same Wi-Fi.
-2. On the PC: `npm run phone`. It prints an address like `https://192.168.100.8:5443/`. If Windows Firewall asks, allow Node on private networks.
-3. On the iPhone, open that address in **Safari**. It warns about the certificate because it is self-signed: tap **Show Details**, then **visit this website**, then **Visit Website**.
-4. Turn the phone sideways, tap to start. Sound should play even with the silent switch on (iOS 17+).
-5. Race flow: **Burnout** (hold Brake + Gas until the tyre bar is in the green, then **Stage**) → **creep** in with light Gas taps until both small top bulbs light → **hold Brake + Gas** on the tree to build boost → let go of Brake on green → shift on the green mark of the tach (manual mode) → read the timeslip.
+The game is served from this PC over your own Wi-Fi only, so the licensed car model never goes on the internet.
+
+1. PC and iPhone on the same Wi-Fi. On the PC: `npm run phone` (allow Node on private networks if Windows Firewall asks). Leave it running while you install.
+2. **First time only, trust this PC.** In iPhone Safari open `https://<PC address>:5443/drag-diesel.crt` (the script prints the exact address). If Safari warns, tap **Show Details** > **visit this website**. Tap **Allow** to download the profile.
+3. iPhone **Settings > General > VPN & Device Management** > **Drag Diesel (this PC)** > **Install**.
+4. **Settings > General > About > Certificate Trust Settings** > turn **Drag Diesel (this PC)** on.
+5. In Safari open `https://<PC address>:5443/`, then **Share > Add to Home Screen > Add**.
+6. Open **Drag Diesel** from the Home Screen once while the PC is still running, and wait for **Ready to play offline**. From then on it plays with no PC and no internet.
+
+Updating: run `npm run phone` again and open the Home Screen app while on the same Wi-Fi; it downloads the new build in the background and uses it from the next launch. If the PC's Wi-Fi address changes, the script makes a new certificate: repeat steps 2 to 4.
+
+Your save lives inside the Home Screen app (separate from Safari). Use **Settings > Export** now and then.
+
+Race flow: **Burnout** (hold Brake + Gas until the tyre bar is in the green, then **Stage**) → **creep** in with light Gas taps until both small top bulbs light → **hold Brake + Gas** on the tree to build boost → let go of Brake on green → shift on the green mark of the tach (manual mode) → read the timeslip.
 
 HTTPS matters: on a plain `http://` LAN address Safari turns off the AudioWorklet, so the engine would be silent.
 
