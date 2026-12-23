@@ -36,6 +36,8 @@ export interface CarSpec {
   gearbox: GearboxSpec;
   massKg: number;
   drivetrain: Drivetrain;
+  /** Diesel particulate filter fitted at the factory (market-dependent, estimate). */
+  hasDpf?: boolean;
   tire: string;
   estimates: string[];
   notes: string;
@@ -82,6 +84,14 @@ export interface Tune {
   gearRatios: number[];
   lsd: boolean;
   tractionBars: boolean;
+  /** Intake, charge pipes, manifold: multiplies the air the engine breathes. */
+  airFlowScale: number;
+  /** Valve body / shift kit: multiplies shift time. */
+  shiftTimeScale: number;
+  /** Lowering: multiplies the centre-of-gravity height (less weight transfer, less squat). */
+  cgHeightScale: number;
+  /** Light wheels: multiplies wheel inertia. */
+  wheelInertiaScale: number;
 }
 
 /** Driver controls for one tick. Same shape for the player and the AI. */

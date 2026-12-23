@@ -38,6 +38,7 @@
       },
       "massKg": 1955,
       "drivetrain": "4x4",
+      "hasDpf": false,
       "tire": "265/65R17",
       "estimates": [
         "gearbox.ratios",
@@ -47,7 +48,8 @@
         "engine.redlineRpm",
         "engine.torqueRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "163 PS / 343 Nm (pre-2008 rating used). Some markets list a 4-speed auto, later ones a 5-speed. The 4-speed ratios are typical Aisin A340-family values and still need checking. 3.583 shows up as a 1KD Hilux diff ratio, so the final drive is unconfirmed. Tuned reference build (target 12.6-13.2 s): 373 whp / 819 Nm at the wheels.",
       "sources": [
@@ -92,6 +94,7 @@
       },
       "massKg": 1950,
       "drivetrain": "4x2",
+      "hasDpf": false,
       "tire": "265/65R17",
       "estimates": [
         "gearbox.ratios",
@@ -103,7 +106,8 @@
         "engine.redlineRpm",
         "engine.powerRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "178 PS. Torque is listed as 400 Nm in some markets and 350 Nm with the 5-speed INVECS-II auto in Malaysia. Using 400 Nm (MT rating) for now; we may switch to 350 Nm for the AT. Gearbox is a 5-speed auto (likely V5A51), ratios unconfirmed.",
       "sources": [
@@ -152,6 +156,7 @@
       },
       "massKg": 1940,
       "drivetrain": "4x4",
+      "hasDpf": true,
       "tire": "265/60R18",
       "estimates": [
         "gearbox.ratios",
@@ -161,7 +166,8 @@
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "8-speed Aisin auto (code V8AWG). Ratios are unconfirmed. Calibration target: 18.63 s.",
       "calibrationQuarterMileS": 18.63,
@@ -208,12 +214,14 @@
       },
       "massKg": 2070,
       "drivetrain": "4x4",
+      "hasDpf": true,
       "tire": "265/60R18",
       "estimates": [
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "Aisin AWR6B45 6-speed auto. Ratios and final drive come from Isuzu spec sheets. Kerb weight is 2070-2195 kg depending on trim; LS-U 4x4 used. Calibration target: 17.63 s.",
       "calibrationQuarterMileS": 17.63,
@@ -262,6 +270,7 @@
       },
       "massKg": 2000,
       "drivetrain": "4x2",
+      "hasDpf": true,
       "tire": "255/60R18",
       "estimates": [
         "gearbox.ratios",
@@ -271,7 +280,8 @@
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "190 PS / 450 Nm, 7-speed Jatco auto (same as the Navara). The 3.357 final drive is the automatic Navara figure (MY21 Navara spec sheet) and is assumed to carry over. No kerb weight found; GVM is 2700 kg.",
       "sources": [
@@ -317,6 +327,7 @@
       },
       "massKg": 2175,
       "drivetrain": "4x4",
+      "hasDpf": true,
       "tire": "265/60R18",
       "estimates": [
         "gearbox.ratios",
@@ -326,7 +337,8 @@
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "6-speed Aisin AC60F auto. Ratios assumed the same as the related Aisin 6-speed in the mu-X; still need checking. The Brunei site lists 2080-2125 kg; CarExpert's GX kerb weight is 2175 kg. Calibration target: 17.66 s.",
       "calibrationQuarterMileS": 17.66,
@@ -377,6 +389,7 @@
       },
       "massKg": 2267,
       "drivetrain": "4x2",
+      "hasDpf": true,
       "tire": "265/65R17",
       "estimates": [
         "gearbox.finalDrive",
@@ -385,7 +398,8 @@
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "10R80 10-speed auto; ratios are the published 10R80 values. No final drive found. Kerb weight is 2259-2274 kg for the RWD version. Calibration target: 17.65 s.",
       "calibrationQuarterMileS": 17.65,
@@ -433,6 +447,7 @@
       },
       "massKg": 2200,
       "drivetrain": "4x2",
+      "hasDpf": true,
       "tire": "265/60R18",
       "estimates": [
         "gearbox.finalDrive",
@@ -440,7 +455,8 @@
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "200 PS / 500 Nm with the GM 6L50 6-speed (published ratios). The 3.42 final drive is unconfirmed. The 2194-2203 kg kerb weight is for the Holden-badged RG version.",
       "sources": [
@@ -490,6 +506,7 @@
       },
       "massKg": 1930,
       "drivetrain": "awd_front_biased",
+      "hasDpf": true,
       "tire": "235/60R18",
       "estimates": [
         "gearbox.ratios",
@@ -500,7 +517,8 @@
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "200-202 PS / 440 Nm. Pre-facelift (2018-20) has an 8-speed torque converter auto; the 2021 facelift has an 8-speed DCT. Hyundai AU lists 1870-1995 kg for the 2.2 AWD. Lightest car in the roster. The sim needs a front-biased AWD drivetrain mode for this one.",
       "sources": [
@@ -543,6 +561,7 @@
       },
       "massKg": 2410,
       "drivetrain": "4x4",
+      "hasDpf": false,
       "tire": "275/70R16",
       "estimates": [
         "engine.torqueNm",
@@ -551,7 +570,8 @@
         "gearbox.finalDrive",
         "tire",
         "engine.idleRpm",
-        "engine.redlineRpm"
+        "engine.redlineRpm",
+        "hasDpf"
       ],
       "notes": "Listed ratings vary by year: 158 hp / 323 Nm, 170 hp / 363 Nm, and 160 hp facelift. 354 Nm (brief value) sits in between. 5-speed manual or 4-speed auto by year. Heaviest and slowest car: the project build.",
       "sources": [
@@ -602,13 +622,15 @@
       },
       "massKg": 2470,
       "drivetrain": "4x4_fulltime",
+      "hasDpf": true,
       "tire": "255/55R20",
       "estimates": [
         "gearbox.finalDrive",
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "10R80 10-speed. Kerb weight is 2454-2492 kg for V6 trims. Sport trim tire size used. Calibration target: 16.80 s.",
       "calibrationQuarterMileS": 16.8,
@@ -660,13 +682,15 @@
       },
       "massKg": 2580,
       "drivetrain": "4x4_fulltime",
+      "hasDpf": true,
       "tire": "265/65R18",
       "estimates": [
         "tire",
         "engine.idleRpm",
         "engine.redlineRpm",
         "gearbox.stallRpm",
-        "gearbox.stockShiftRpm"
+        "gearbox.stockShiftRpm",
+        "hasDpf"
       ],
       "notes": "Ratios and diff ratio come from the 2022 LC300 spec sheet. Kerb weight is 2495 kg (GX) to 2630 kg (GR Sport); GXL value used. Calibration target: 15.85 s.",
       "calibrationQuarterMileS": 15.85,

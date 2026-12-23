@@ -25,6 +25,14 @@ function ve(rpm: number, e: EngineSpec, camHighRpm: number): number {
   return Math.max(0.55, 0.9 - 0.45 * d * d);
 }
 
+/**
+ * Wet nitrous adds a fixed charge of N2O and fuel per cycle, so it adds roughly constant torque.
+ * The kit's kW rating is what it adds at the engine's peak-power rpm.
+ */
+export function nitrousTorqueNm(e: EngineSpec, tune: Tune): number {
+  return (tune.nitrousKw * 1000) / ((e.powerRpm * 2 * Math.PI) / 60);
+}
+
 function combustion(afr: number): number {
   // Diesel burns lean happily. Past the smoke point (~AFR 17) extra fuel mostly turns into soot and heat,
   // so torque peaks there: a smoky tune looks wild but is not faster.
@@ -87,7 +95,7 @@ export class Engine {
     const tu = this.tune;
     const limiter = rpm >= tu.revLimitRpm;
     const air = this.airScale * ve(rpm, e, tu.camHighRpm) * (1 + Math.max(0, boostBar) * this.icFactor(tu.intercoolerEff))
-      * (nitrous ? 1.18 : 1) * (tu.waterMeth ? 1.04 : 1);
+      * (nitrous ? 1.18 : 1) * (tu.waterMeth ? 1.04 : 1) * tu.airFlowScale;
     let fuel = throttle * this.stockFuelAt(rpm) * tu.fuelScale;
     // Hardware limits: injectors (with rail pressure) and pump.
     const injCap = this.stockFuelPeak * P.stockInjectorHeadroom * tu.injectorScale * Math.sqrt(tu.railPressureScale);
@@ -100,7 +108,7 @@ export class Engine {
     const timing = 1 + 0.012 * Math.min(tu.timingDeg, 8) - 0.01 * Math.max(0, tu.timingDeg - 8);
     let torque = fuel * combustion(afr) * timing - this.friction(rpm);
     torque = Math.min(torque, tu.torqueLimiterNm);
-    if (nitrous && rpm > 1500 && !limiter) torque += (tu.nitrousKw * 1000) / ((rpm * 2 * Math.PI) / 60);
+    if (nitrous && rpm > 1500 && !limiter) torque += nitrousTorqueNm(e, tu);
     const fuelNorm = fuel / this.stockFuelPeak;
     const g = PHYSICS.egt;
     // EGT follows how rich the burn is (fuel per unit air) and how hard the engine is working.

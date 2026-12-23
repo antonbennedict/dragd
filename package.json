@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "node tools/check-sim-imports.mjs && vitest run",
+    "report": "node -e \"process.env.DD_DEV=1;require('child_process').execSync('npx vitest run',{stdio:'inherit',env:process.env})\"",
     "calibrate": "vitest run tests/calibration.test.ts --reporter=verbose",
     "check:sim-imports": "node tools/check-sim-imports.mjs",
     "phone": "node tools/phone.mjs",

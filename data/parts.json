@@ -1,0 +1,336 @@
+{
+  "_note": "Every performance part and the ECU. Level 0 is what the car came with. Effects compile into a Tune (src/sim/build.ts): 'set' replaces, 'add' adds, 'mul' multiplies, 'cap' is applied last as a ceiling (after the ECU map). 'ratings' are what the hardware can take before it starts to wear (src/sim/stress.ts). Torque ratings ('...X') are multiples of the car's stock torque. Prices are pesos.",
+  "currency": "₱",
+  "groups": [
+    { "id": "air", "name": "Air" },
+    { "id": "fuel", "name": "Fuel" },
+    { "id": "exhaust", "name": "Exhaust" },
+    { "id": "engine", "name": "Engine" },
+    { "id": "extra", "name": "Extra power" },
+    { "id": "drivetrain", "name": "Drivetrain" },
+    { "id": "chassis", "name": "Chassis" },
+    { "id": "weight", "name": "Weight" }
+  ],
+  "stockRatings": {
+    "headIndex": 2.2,
+    "pistonX": 2.8,
+    "rodsX": 2.7,
+    "pistonEgtC": 800,
+    "turboEgtC": 820,
+    "injectorRail": 1.2,
+    "revMarginRpm": 300,
+    "converterX": 2.0,
+    "transX": 2.1
+  },
+  "categories": [
+    {
+      "id": "intake", "group": "air", "name": "Intake", "focus": "front",
+      "levels": [
+        { "name": "Stock airbox", "price": 0 },
+        { "name": "Panel filter", "price": 3500, "desc": "Freer-flowing filter in the stock box.", "mul": { "airFlowScale": 1.02 }, "sound": { "intake": 0.2 } },
+        { "name": "Cold air intake", "price": 12000, "desc": "Sealed box, bigger pipe, cold air from the fender.", "mul": { "airFlowScale": 1.04 }, "sound": { "intake": 0.5 } },
+        { "name": "Big-bore intake", "price": 22000, "desc": "Full 4-inch intake path to the turbo.", "mul": { "airFlowScale": 1.06 }, "sound": { "intake": 0.8 } }
+      ]
+    },
+    {
+      "id": "turbo", "group": "air", "name": "Turbo", "focus": "front",
+      "levels": [
+        { "name": "Stock turbo", "price": 0 },
+        { "name": "Hybrid turbo", "price": 55000, "desc": "Stock housing, bigger wheels. Spools almost like stock.", "set": { "turbo": { "maxBoostBar": 2.1, "flowForFull": 0.5, "spoolTimeS": 0.6 } }, "ratings": { "turboEgtC": 840 }, "sound": { "turboPitch": 0.92, "turboVol": 1.2 } },
+        { "name": "Big single (F55V class)", "price": 110000, "desc": "Much more top end. More lag off the line.", "set": { "turbo": { "maxBoostBar": 2.6, "flowForFull": 0.62, "spoolTimeS": 0.8 } }, "ratings": { "turboEgtC": 870 }, "sound": { "turboPitch": 0.82, "turboVol": 1.45 } },
+        { "name": "Billet big single", "price": 160000, "desc": "Billet compressor wheel. Takes more boost and more heat.", "set": { "turbo": { "maxBoostBar": 3.0, "flowForFull": 0.7, "spoolTimeS": 0.85 } }, "ratings": { "turboEgtC": 890 }, "sound": { "turboPitch": 0.76, "turboVol": 1.6 } },
+        { "name": "Compound turbos", "price": 260000, "massKg": 18, "requires": { "manifold": 2, "chargePipes": 1 }, "desc": "Small turbo feeding a big one: boost early and lots of it.", "set": { "turbo": { "maxBoostBar": 3.6, "flowForFull": 0.7, "spoolTimeS": 0.7 } }, "ratings": { "turboEgtC": 900 }, "sound": { "turboPitch": 0.7, "turboVol": 1.8 } }
+      ]
+    },
+    {
+      "id": "intercooler", "group": "air", "name": "Intercooler", "focus": "front",
+      "levels": [
+        { "name": "Stock top mount", "price": 0 },
+        { "name": "Bigger top mount", "price": 18000, "massKg": 2, "desc": "Same spot, thicker core.", "set": { "intercoolerEff": 0.7 } },
+        { "name": "Front mount", "price": 38000, "massKg": 8, "visual": "fmic", "desc": "Big core behind the bumper. Colder, denser air.", "set": { "intercoolerEff": 0.85 } },
+        { "name": "Race front mount", "price": 60000, "massKg": 12, "visual": "fmic", "desc": "Bar-and-plate core, thickest that fits.", "set": { "intercoolerEff": 0.9 } }
+      ]
+    },
+    {
+      "id": "chargePipes", "group": "air", "name": "Charge pipes", "focus": "front",
+      "levels": [
+        { "name": "Stock rubber pipes", "price": 0, "cap": { "boostTargetBar": 2.0 }, "desc": "Blow off above about 2 bar." },
+        { "name": "Aluminium pipes", "price": 9000, "desc": "Hold boost to 3 bar.", "mul": { "airFlowScale": 1.01 }, "cap": { "boostTargetBar": 3.0 } },
+        { "name": "Race pipes, T-bolt clamps", "price": 15000, "desc": "Hold anything the turbo can make.", "mul": { "airFlowScale": 1.02 } }
+      ]
+    },
+    {
+      "id": "manifold", "group": "air", "name": "Exhaust manifold", "focus": "front",
+      "levels": [
+        { "name": "Stock manifold", "price": 0 },
+        { "name": "Ported manifold", "price": 14000, "desc": "Smoother runners. A little more exhaust flow.", "add": { "exhaustFlow": 0.05 } },
+        { "name": "Tubular manifold", "price": 32000, "desc": "Equal-length runners. Spools quicker.", "add": { "exhaustFlow": 0.1 }, "mul": { "turbo.spoolTimeS": 0.9 } }
+      ]
+    },
+    {
+      "id": "injectors", "group": "fuel", "name": "Injectors", "focus": "front",
+      "levels": [
+        { "name": "Stock injectors", "price": 0 },
+        { "name": "+30% injectors", "price": 28000, "desc": "More fuel per shot.", "set": { "injectorScale": 1.3 }, "ratings": { "injectorRail": 1.3 } },
+        { "name": "+70% injectors", "price": 55000, "set": { "injectorScale": 1.7 }, "ratings": { "injectorRail": 1.45 } },
+        { "name": "+120% injectors", "price": 90000, "set": { "injectorScale": 2.2 }, "ratings": { "injectorRail": 1.6 } },
+        { "name": "+180% injectors", "price": 140000, "set": { "injectorScale": 2.8 }, "ratings": { "injectorRail": 1.7 } }
+      ]
+    },
+    {
+      "id": "pump", "group": "fuel", "name": "High-pressure pump", "focus": "front",
+      "levels": [
+        { "name": "Stock pump", "price": 0 },
+        { "name": "Reworked pump", "price": 30000, "set": { "pumpScale": 1.3 } },
+        { "name": "Big pump", "price": 60000, "set": { "pumpScale": 1.6 } },
+        { "name": "Dual pumps", "price": 120000, "massKg": 4, "set": { "pumpScale": 2.1 } },
+        { "name": "Race pump", "price": 170000, "massKg": 4, "set": { "pumpScale": 2.7 } }
+      ]
+    },
+    {
+      "id": "liftPump", "group": "fuel", "name": "Lift pump", "focus": "side",
+      "levels": [
+        { "name": "Stock lift pump", "price": 0, "cap": { "pumpScale": 1.6 }, "desc": "Starves a pump bigger than +60%." },
+        { "name": "Uprated lift pump", "price": 12000, "cap": { "pumpScale": 2.2 } },
+        { "name": "Lift pump and sump", "price": 28000, "massKg": 3 }
+      ]
+    },
+    {
+      "id": "downpipe", "group": "exhaust", "name": "Downpipe", "focus": "side",
+      "levels": [
+        { "name": "Stock downpipe", "price": 0 },
+        { "name": "3-inch downpipe", "price": 15000, "desc": "Less back pressure on the turbo.", "add": { "exhaustFlow": 0.06 }, "sound": { "pipe": 0.15 } }
+      ]
+    },
+    {
+      "id": "exhaust", "group": "exhaust", "name": "Exhaust", "focus": "rear",
+      "levels": [
+        { "name": "Stock exhaust", "price": 0 },
+        { "name": "3-inch cat-back", "price": 18000, "add": { "exhaustFlow": 0.04 }, "sound": { "pipe": 0.35 } },
+        { "name": "4-inch straight pipe", "price": 25000, "massKg": -6, "desc": "No muffler. Loud.", "add": { "exhaustFlow": 0.1 }, "sound": { "pipe": 0.85 } }
+      ]
+    },
+    {
+      "id": "egrDelete", "group": "exhaust", "name": "EGR delete", "focus": "front",
+      "levels": [
+        { "name": "EGR fitted", "price": 0 },
+        { "name": "EGR delete", "price": 6000, "desc": "Clean air only into the intake. Off-road use.", "add": { "exhaustFlow": 0.04 }, "mul": { "airFlowScale": 1.01 } }
+      ]
+    },
+    {
+      "id": "dpfDelete", "group": "exhaust", "name": "DPF delete", "focus": "rear", "appliesTo": { "dpf": true },
+      "levels": [
+        { "name": "DPF fitted", "price": 0 },
+        { "name": "DPF delete", "price": 20000, "massKg": -8, "desc": "Removes the particulate filter. Off-road use.", "add": { "exhaustFlow": 0.08 }, "sound": { "pipe": 0.1 } }
+      ]
+    },
+    {
+      "id": "headStuds", "group": "engine", "name": "Head studs", "focus": "front",
+      "levels": [
+        { "name": "Stock head bolts", "price": 0 },
+        { "name": "Head studs", "price": 18000, "ratings": { "headIndex": 3.0 } },
+        { "name": "Studs and O-ringed head", "price": 45000, "ratings": { "headIndex": 4.2 } },
+        { "name": "Fire-ringed race head", "price": 120000, "desc": "Ported head, fire rings, race studs.", "add": { "camHighRpm": 200 }, "mul": { "airFlowScale": 1.04 }, "ratings": { "headIndex": 5.5 } }
+      ]
+    },
+    {
+      "id": "pistons", "group": "engine", "name": "Pistons", "focus": "front",
+      "levels": [
+        { "name": "Stock pistons", "price": 0 },
+        { "name": "Coated pistons", "price": 40000, "desc": "Thermal coating: takes more heat.", "ratings": { "pistonEgtC": 850, "pistonX": 3.0 } },
+        { "name": "Forged pistons", "price": 95000, "ratings": { "pistonEgtC": 900, "pistonX": 4.2 } }
+      ]
+    },
+    {
+      "id": "rods", "group": "engine", "name": "Connecting rods", "focus": "front",
+      "levels": [
+        { "name": "Stock rods", "price": 0 },
+        { "name": "Forged rods", "price": 60000, "ratings": { "rodsX": 3.6 } },
+        { "name": "Billet rods", "price": 110000, "ratings": { "rodsX": 4.8 } }
+      ]
+    },
+    {
+      "id": "camshaft", "group": "engine", "name": "Camshaft", "focus": "front",
+      "levels": [
+        { "name": "Stock cam", "price": 0 },
+        { "name": "Street cam", "price": 25000, "desc": "Breathes better up top.", "add": { "camHighRpm": 300 } },
+        { "name": "Race cam", "price": 48000, "desc": "Strong top end, softer bottom end.", "add": { "camHighRpm": 700 } }
+      ]
+    },
+    {
+      "id": "valveSprings", "group": "engine", "name": "Valve springs", "focus": "front",
+      "levels": [
+        { "name": "Stock springs", "price": 0 },
+        { "name": "Uprated springs", "price": 10000, "ratings": { "revMarginRpm": 700 } },
+        { "name": "Race springs", "price": 22000, "ratings": { "revMarginRpm": 1200 } }
+      ]
+    },
+    {
+      "id": "waterMeth", "group": "extra", "name": "Water/methanol", "focus": "side",
+      "levels": [
+        { "name": "None", "price": 0 },
+        { "name": "Water/methanol kit", "price": 35000, "massKg": 12, "desc": "Cools the charge and the exhaust.", "set": { "waterMeth": true } }
+      ]
+    },
+    {
+      "id": "nitrous", "group": "extra", "name": "Nitrous", "focus": "rear",
+      "levels": [
+        { "name": "None", "price": 0 },
+        { "name": "35 kW wet kit", "price": 30000, "massKg": 12, "set": { "nitrousKw": 35, "nitrousBottleKg": 2.2 } },
+        { "name": "60 kW kit, 10 lb bottle", "price": 50000, "massKg": 16, "set": { "nitrousKw": 60, "nitrousBottleKg": 4.5 } },
+        { "name": "90 kW kit", "price": 75000, "massKg": 18, "set": { "nitrousKw": 90, "nitrousBottleKg": 4.5 } },
+        { "name": "130 kW kit, 15 lb bottle", "price": 110000, "massKg": 24, "set": { "nitrousKw": 130, "nitrousBottleKg": 6.8 } }
+      ]
+    },
+    {
+      "id": "converter", "group": "drivetrain", "name": "Torque converter", "focus": "side", "appliesTo": { "gearbox": "auto" },
+      "levels": [
+        { "name": "Stock converter", "price": 0 },
+        { "name": "Converter, +300 stall", "price": 25000, "add": { "converterStallRpm": 300 }, "ratings": { "converterX": 2.6 } },
+        { "name": "Billet converter, +700 stall", "price": 55000, "add": { "converterStallRpm": 700 }, "ratings": { "converterX": 3.4 } },
+        { "name": "Race converter, +1100 stall", "price": 90000, "add": { "converterStallRpm": 1100 }, "ratings": { "converterX": 4.6 } }
+      ]
+    },
+    {
+      "id": "clutch", "group": "drivetrain", "name": "Clutch", "focus": "side", "appliesTo": { "gearbox": "manual" },
+      "levels": [
+        { "name": "Stock clutch", "price": 0 },
+        { "name": "Heavy-duty clutch", "price": 18000, "set": { "clutchCapacityScale": 1.5 } },
+        { "name": "Twin-plate clutch", "price": 45000, "set": { "clutchCapacityScale": 2.2 } },
+        { "name": "Triple-plate clutch", "price": 80000, "set": { "clutchCapacityScale": 3.2 } }
+      ]
+    },
+    {
+      "id": "gearbox", "group": "drivetrain", "name": "Transmission", "focus": "side",
+      "levels": [
+        { "name": "Stock transmission", "price": 0 },
+        { "name": "Shift kit", "price": 15000, "desc": "Firmer, quicker shifts.", "mul": { "shiftTimeScale": 0.8 }, "ratings": { "transX": 2.4 } },
+        { "name": "Built valve body and clutches", "price": 60000, "mul": { "shiftTimeScale": 0.65 }, "ratings": { "transX": 3.3 } },
+        { "name": "Full race build", "price": 120000, "mul": { "shiftTimeScale": 0.5 }, "ratings": { "transX": 4.6 } }
+      ]
+    },
+    {
+      "id": "gearRatios", "group": "drivetrain", "name": "Gear ratios", "focus": "side",
+      "levels": [
+        { "name": "Stock ratios", "price": 0 },
+        { "name": "Short 1st and 2nd", "price": 35000, "desc": "Harder launch, tighter gap to 2nd.", "gearMul": [1.1, 1.05] }
+      ]
+    },
+    {
+      "id": "finalDrive", "group": "drivetrain", "name": "Final drive", "focus": "rear",
+      "levels": [
+        { "name": "Stock final drive", "price": 0 },
+        { "name": "8% shorter", "price": 22000, "mul": { "finalDrive": 1.08 } },
+        { "name": "15% shorter", "price": 30000, "mul": { "finalDrive": 1.15 } }
+      ]
+    },
+    {
+      "id": "lsd", "group": "drivetrain", "name": "Differential", "focus": "rear",
+      "levels": [
+        { "name": "Open differential", "price": 0 },
+        { "name": "Limited slip", "price": 28000, "set": { "lsd": true } }
+      ]
+    },
+    {
+      "id": "suspension", "group": "chassis", "name": "Suspension", "focus": "wheel",
+      "levels": [
+        { "name": "Stock suspension", "price": 0 },
+        { "name": "Lowering springs", "price": 14000, "visual": "lower30", "desc": "30 mm lower. Less weight transfer, less squat.", "mul": { "cgHeightScale": 0.96 } },
+        { "name": "Drag coilovers", "price": 55000, "visual": "coilovers", "desc": "Adjustable height, tuned for launch.", "mul": { "cgHeightScale": 0.93 } }
+      ]
+    },
+    {
+      "id": "tractionBars", "group": "chassis", "name": "Traction bars", "focus": "wheel",
+      "levels": [
+        { "name": "None", "price": 0 },
+        { "name": "Traction bars", "price": 12000, "massKg": 6, "desc": "Stops axle wrap. The rear plants harder.", "set": { "tractionBars": true } }
+      ]
+    },
+    {
+      "id": "tires", "group": "chassis", "name": "Tyres", "focus": "wheel",
+      "levels": [
+        { "name": "Street tyres", "price": 0 },
+        { "name": "Drag radials", "price": 38000, "desc": "Soft compound. Need heat from a burnout.", "set": { "tireType": "drag_radial" } },
+        { "name": "Slicks", "price": 60000, "desc": "Most grip of all, narrow heat window.", "set": { "tireType": "slick" } }
+      ]
+    },
+    {
+      "id": "brakes", "group": "chassis", "name": "Brakes", "focus": "wheel",
+      "levels": [
+        { "name": "Stock brakes", "price": 0 },
+        { "name": "Lightweight drag brakes", "price": 30000, "massKg": -9, "mul": { "wheelInertiaScale": 0.97 } }
+      ]
+    },
+    {
+      "id": "cage", "group": "chassis", "name": "Roll cage", "focus": "side",
+      "levels": [
+        { "name": "None", "price": 0 },
+        { "name": "6-point roll cage", "price": 45000, "massKg": 38, "visual": "cage", "desc": "Stiffer body, the rear tyres load more evenly.", "mul": { "tireGripScale": 1.02 } }
+      ]
+    },
+    {
+      "id": "seats", "group": "weight", "name": "Seats", "focus": "side",
+      "levels": [
+        { "name": "All seats", "price": 0 },
+        { "name": "Third row out", "price": 2000, "massKg": -40 },
+        { "name": "Rear seats out", "price": 3000, "massKg": -75 },
+        { "name": "Stripped, driver only", "price": 6000, "massKg": -110 }
+      ]
+    },
+    {
+      "id": "hood", "group": "weight", "name": "Hood", "focus": "front",
+      "levels": [
+        { "name": "Steel hood", "price": 0 },
+        { "name": "Fiberglass hood", "price": 22000, "massKg": -14 }
+      ]
+    },
+    {
+      "id": "wheels", "group": "weight", "name": "Wheels", "focus": "wheel",
+      "levels": [
+        { "name": "Stock wheels", "price": 0 },
+        { "name": "Light forged wheels", "price": 45000, "massKg": -20, "desc": "Less to spin up as well as less to carry.", "mul": { "wheelInertiaScale": 0.85 } }
+      ]
+    },
+    {
+      "id": "battery", "group": "weight", "name": "Battery", "focus": "front",
+      "levels": [
+        { "name": "Stock battery", "price": 0 },
+        { "name": "Lithium battery", "price": 9000, "massKg": -12 }
+      ]
+    }
+  ],
+  "ecu": {
+    "stages": [
+      { "name": "Stock", "price": 0, "desc": "Factory map." },
+      { "name": "Stage 1", "price": 15000, "desc": "More fuel and boost on stock hardware.", "map": { "fuelScale": 1.2, "boostTargetBar": 1.5, "smokeLimiterAfr": 16.5, "timingDeg": 1 } },
+      { "name": "Stage 2", "price": 25000, "requires": { "intercooler": 1, "downpipe": 1 }, "desc": "Needs a bigger intercooler and a downpipe.", "map": { "fuelScale": 1.4, "boostTargetBar": 1.6, "smokeLimiterAfr": 16, "timingDeg": 2, "railPressureScale": 1.1 } },
+      { "name": "Stage 3", "price": 40000, "requires": { "turbo": 1, "injectors": 1, "pump": 1 }, "desc": "Custom map fitted to your hardware and kept inside its limits.", "fit": true }
+    ],
+    "proPrice": 30000,
+    "safetyMargin": 0.88,
+    "pro": [
+      { "key": "boostTargetBar", "name": "Boost target", "unit": "bar", "min": 0.8, "max": 4.0, "step": 0.05, "digits": 2 },
+      { "key": "fuelScale", "name": "Injection quantity", "unit": "x stock", "min": 0.8, "max": 3.5, "step": 0.05, "digits": 2 },
+      { "key": "railPressureScale", "name": "Rail pressure", "unit": "x stock", "min": 0.8, "max": 1.8, "step": 0.05, "digits": 2 },
+      { "key": "timingDeg", "name": "Injection timing", "unit": "deg adv.", "min": -4, "max": 12, "step": 0.5, "digits": 1 },
+      { "key": "torqueLimiterNm", "name": "Torque limiter", "unit": "Nm", "min": 200, "max": 3000, "step": 10, "digits": 0 },
+      { "key": "smokeLimiterAfr", "name": "Smoke limiter", "unit": "AFR", "min": 14, "max": 20, "step": 0.1, "digits": 1 },
+      { "key": "revLimitRpm", "name": "Rev limiter", "unit": "rpm", "min": 3000, "max": 6500, "step": 50, "digits": 0 },
+      { "key": "launchRpm", "name": "Launch rpm", "unit": "rpm", "min": 1000, "max": 3500, "step": 50, "digits": 0 },
+      { "key": "autoShiftRpm", "name": "Shift point", "unit": "rpm", "min": 2500, "max": 6300, "step": 50, "digits": 0 }
+    ]
+  },
+  "damage": {
+    "warnAt": 0.9,
+    "wearPerRunAtLimit": 0.2,
+    "wearPerRunPerExcess": 2.5,
+    "components": {
+      "turbo": { "name": "Turbo", "repairPrice": 30000, "broken": { "cap": { "turbo.maxBoostBar": 0.4 } }, "brokenText": "Turbo seal gone: almost no boost, blue smoke." },
+      "injectors": { "name": "Injectors", "repairPrice": 25000, "broken": { "mul": { "fuelScale": 0.65 } }, "brokenText": "Injector washing a cylinder: down on power." },
+      "headGasket": { "name": "Head gasket", "repairPrice": 35000, "broken": { "cap": { "boostTargetBar": 0.9 }, "mul": { "fuelScale": 0.75 } }, "brokenText": "Blown head gasket: boost leaks into the coolant." },
+      "engine": { "name": "Pistons and rods", "repairPrice": 90000, "broken": { "mul": { "fuelScale": 0.5 }, "add": { "revLimitRpm": -900 } }, "brokenText": "Engine damage: knocking, limp power." },
+      "driveline": { "name": "Clutch / converter", "repairPrice": 25000, "broken": { "mul": { "clutchCapacityScale": 0.4 }, "add": { "converterStallRpm": 1200 } }, "brokenText": "Slipping: the revs flare and the car does not pull." },
+      "transmission": { "name": "Transmission", "repairPrice": 45000, "broken": { "limp": true }, "brokenText": "Transmission in limp mode: stuck in one gear." }
+    }
+  }
+}

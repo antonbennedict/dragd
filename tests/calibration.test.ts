@@ -4,6 +4,9 @@ import { runPass } from '../src/sim/runner';
 import { stockTune } from '../src/sim/tune';
 import type { Tune } from '../src/sim/types';
 import ref from '../data/builds/reference_1kd.json';
+import { compileBuild, type CarBuild } from '../src/sim/build';
+import { kwToHp, runDyno } from '../src/sim/dyno';
+import { evaluateStress } from '../src/sim/stress';
 import remap from '../data/builds/remap_only.json';
 
 describe('stock quarter mile within 4% of real-world times', () => {
@@ -20,13 +23,20 @@ describe('stock quarter mile within 4% of real-world times', () => {
 });
 
 describe('tuned reference: real 1KD build ran 12.9 s', () => {
+  const car = getCar(ref.car);
+  const build = ref.build as unknown as CarBuild;
+  const c = compileBuild(car, build);
   it('lands between 12.6 and 13.2 s with a sane EGT', () => {
-    const car = getCar(ref.car);
-    const tune: Tune = { ...stockTune(car), ...(ref.tune as Partial<Tune>) };
-    const { slip, vehicle } = runPass(car, tune, ref.pass);
+    const { slip, vehicle } = runPass(car, c.tune, ref.pass);
     expect(slip.quarterS!).toBeGreaterThan(12.6);
     expect(slip.quarterS!).toBeLessThan(13.2);
     expect(vehicle.state.egtC).toBeLessThan(PHYSICS.egt.damageC);
+  });
+  it('makes close to the real 373 whp and nothing is past its limit', () => {
+    const d = runDyno(car, c.tune, true);
+    expect(kwToHp(d.peakWheelKw)).toBeGreaterThan(340);
+    expect(kwToHp(d.peakWheelKw)).toBeLessThan(410);
+    for (const s of evaluateStress(car, c.tune, c.ratings, d)) expect(s.ratio, `${s.id}: ${s.reason}`).toBeLessThanOrEqual(1);
   });
 });
 

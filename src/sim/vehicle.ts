@@ -46,7 +46,7 @@ export class Vehicle {
     this.efficiency = D.efficiency[car.drivetrain];
     this.drivenLoad = D.drivenLoadRear[car.drivetrain] as [number, number];
     const drivenWheels = car.drivetrain === '4x2' ? 2 : 4;
-    this.drivenInertia = D.wheelInertiaEach * drivenWheels;
+    this.drivenInertia = D.wheelInertiaEach * tune.wheelInertiaScale * drivenWheels;
     const stall = tune.converterStallRpm;
     // K-factor chosen so the converter holds the engine at the stall speed with ~75% of stock torque.
     this.converterK = stall / Math.sqrt(stockTorqueAt(car.engine, stall) * 0.75);
@@ -62,6 +62,10 @@ export class Vehicle {
   }
 
   get gearCount(): number { return this.tune.gearRatios.length; }
+
+  private get shiftTime(): number {
+    return (this.isAuto ? D.shiftTimeS.auto : D.shiftTimeS.manual) * this.tune.shiftTimeScale;
+  }
 
   private ratio(gear: number): number {
     return this.tune.gearRatios[gear - 1]! * this.tune.finalDrive;
@@ -84,7 +88,7 @@ export class Vehicle {
       s.shiftLog.push(ev);
     }
     s.shiftPendingGear = to;
-    s.shiftTimer = this.isAuto ? D.shiftTimeS.auto : D.shiftTimeS.manual;
+    s.shiftTimer = this.shiftTime;
     this.locked = false;
   }
 
@@ -100,7 +104,7 @@ export class Vehicle {
     this.prevShiftUp = input.shiftUp;
     this.prevShiftDown = input.shiftDown;
     if (s.shiftTimer > 0) {
-      const half = (this.isAuto ? D.shiftTimeS.auto : D.shiftTimeS.manual) / 2;
+      const half = this.shiftTime / 2;
       const before = s.shiftTimer;
       s.shiftTimer = Math.max(0, s.shiftTimer - dt);
       if (before > half && s.shiftTimer <= half) s.gear = s.shiftPendingGear;
@@ -126,7 +130,7 @@ export class Vehicle {
 
     // ---- loads and grip ----
     const g = PHYSICS.world.gravity;
-    const transfer = (this.mass * s.a * C.cgHeightM) / this.wheelbase * (tu.tractionBars ? 1.08 : 1);
+    const transfer = (this.mass * s.a * C.cgHeightM * tu.cgHeightScale) / this.wheelbase * (tu.tractionBars ? 1.08 : 1);
     const fzFront = Math.max(0, this.mass * g * C.frontStaticFraction - transfer);
     const fzRear = Math.max(0, this.mass * g * (1 - C.frontStaticFraction) + transfer);
     const diff = this.car.drivetrain === '4x2' && !tu.lsd ? 0.92 : 1;
@@ -195,7 +199,7 @@ export class Vehicle {
     s.converterLocked = this.locked;
 
     // ---- driven wheels (semi-implicit tyre force for stability) ----
-    const wheelInertia = input.lineLock ? D.wheelInertiaEach * 2 : this.drivenInertia;
+    const wheelInertia = input.lineLock ? D.wheelInertiaEach * tu.wheelInertiaScale * 2 : this.drivenInertia;
     const inertia = rigid ? wheelInertia + (this.engine.inertia + D.transInertia) * G * G : wheelInertia + D.transInertia * G * G;
     const torqueIn = rigid ? out.torqueNm * G * this.efficiency : driveTorqueWheel;
     const brakeTorque = input.lineLock ? 0 : input.brake * this.mass * g * 0.9 * r * (this.drivenLoad[1] > 0 ? 0.5 : 0.6);
@@ -239,7 +243,7 @@ export class Vehicle {
     s.tireTempC += (slipPowerKw * PHYSICS.tires.heatPerKw - (s.tireTempC - PHYSICS.world.ambientC) * PHYSICS.tires.coolPerS) * dt;
 
     // ---- pitch (render reads this; physical squat from load transfer) ----
-    const target = a * C.pitchGain * (tu.tractionBars ? 0.7 : 1);
+    const target = a * C.pitchGain * (tu.tractionBars ? 0.7 : 1) * tu.cgHeightScale;
     s.pitchRate += (C.pitchStiffness * (target - s.pitch) - C.pitchDamping * s.pitchRate) * dt;
     s.pitch += s.pitchRate * dt;
 

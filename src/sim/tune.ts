@@ -33,6 +33,10 @@ export function stockTune(car: CarSpec): Tune {
     gearRatios: [...car.gearbox.ratios],
     lsd: false,
     tractionBars: false,
+    airFlowScale: 1,
+    shiftTimeScale: 1,
+    cgHeightScale: 1,
+    wheelInertiaScale: 1,
   };
 }
 

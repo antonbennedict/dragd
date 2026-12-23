@@ -1,30 +1,46 @@
 {
-  "_note": "Real reference: 1KD Fortuner with a bigger F55V turbo, front-mount intercooler, water/methanol, nitrous, custom tune, seats removed. 373 hp / 819 Nm at the wheels, 12.9 s. The game build must run 12.6-13.2 s. These tune values are the sum of what those parts do; Phase 3 parts JSON will produce them.",
+  "_note": "Real reference: 1KD Fortuner with a bigger F55V turbo, front-mount intercooler, water/methanol, nitrous, a custom tune and seats removed. 373 hp / 819 Nm at the wheels, 12.9 s. Built here from data/parts.json parts and a pro-mode map; the test wants 12.6-13.2 s with nothing past its limit.",
   "car": "fortuner_1kd",
-  "tune": {
-    "boostTargetBar": 2.4,
-    "fuelScale": 2.0,
-    "smokeLimiterAfr": 16,
-    "torqueLimiterNm": 2000,
-    "timingDeg": 4,
-    "railPressureScale": 1.3,
-    "turbo": {
-      "maxBoostBar": 2.6,
-      "flowForFull": 0.62,
-      "spoolTimeS": 0.8
+  "build": {
+    "parts": {
+      "turbo": 2,
+      "intercooler": 2,
+      "chargePipes": 1,
+      "manifold": 1,
+      "injectors": 2,
+      "pump": 2,
+      "downpipe": 1,
+      "exhaust": 2,
+      "headStuds": 2,
+      "rods": 1,
+      "valveSprings": 1,
+      "waterMeth": 1,
+      "nitrous": 2,
+      "converter": 2,
+      "gearbox": 2,
+      "tires": 1,
+      "seats": 2
     },
-    "intercoolerEff": 0.85,
-    "injectorScale": 1.7,
-    "pumpScale": 1.6,
-    "exhaustFlow": 1.25,
-    "nitrousKw": 60,
-    "nitrousBottleKg": 4.5,
-    "waterMeth": true,
-    "massDeltaKg": -110,
-    "tireType": "drag_radial",
-    "converterStallRpm": 2800,
-    "autoShiftRpm": 4300,
-    "revLimitRpm": 4600
+    "maps": [
+      {
+        "name": "Custom",
+        "mode": "pro",
+        "stage": 0,
+        "pro": {
+          "boostTargetBar": 2.4,
+          "fuelScale": 2.0,
+          "railPressureScale": 1.3,
+          "timingDeg": 4,
+          "torqueLimiterNm": 2000,
+          "smokeLimiterAfr": 16,
+          "revLimitRpm": 4600,
+          "launchRpm": 1800,
+          "autoShiftRpm": 4300
+        }
+      }
+    ],
+    "activeMap": 0,
+    "health": {}
   },
   "pass": {
     "brakeBoostS": 2.0,
