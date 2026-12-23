@@ -1,0 +1,62 @@
+// Career screens with a mid-career save: menu, career ladder, quick race, cars, garage locks, daily run start.
+// Usage: node tools/shots/career.mjs [baseUrl] [outDir]   (needs `npx vite preview` running)
+import { webkit } from 'playwright';
+import { mkdirSync } from 'node:fs';
+
+const base = process.argv[2] ?? 'http://localhost:4173/?debug';
+const out = process.argv[3] ?? 'shots/career';
+mkdirSync(out, { recursive: true });
+const browser = await webkit.launch();
+const ctx = await browser.newContext({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
+await page.goto(base);
+await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.visibility === 'visible', null, { timeout: 30000 });
+await page.locator('.boot').click();
+await page.waitForSelector('.menu');
+// Mid-career: Street crew done, two Provincial racers beaten, some cash.
+await page.evaluate(() => {
+  const g = window.__dd;
+  const d = g.save.data;
+  d.career = { wins: { jun_kalaw: 2, mimi_pascual: 1, carla_dimaculangan: 1, rodel_bautista: 1, boyet_salonga: 1, ana_villareal: 1, tonyo_magsino: 1 }, bosses: ['street'] };
+  d.cash = 215000;
+  g.showMenu();
+});
+await page.waitForTimeout(1200);
+await shot('01-menu');
+await page.getByRole('button', { name: /^Career/ }).click();
+await page.waitForTimeout(600);
+await shot('02-career');
+await page.locator('.card', { hasText: 'Street' }).first().click();
+await page.waitForTimeout(300);
+await shot('03-career-street-done');
+await page.getByRole('button', { name: 'Back to menu' }).click();
+await page.getByRole('button', { name: /^Quick race/ }).click();
+await page.waitForTimeout(500);
+await shot('04-quick');
+await page.getByRole('button', { name: 'Back to menu' }).click();
+await page.getByRole('button', { name: /Change car/ }).click();
+await page.waitForTimeout(500);
+await page.locator('.card', { hasText: 'Isuzu mu-X' }).click();
+await page.waitForTimeout(1200);
+await shot('05-cars-mux');
+await page.locator('.card', { hasText: 'Land Cruiser' }).click();
+await page.waitForTimeout(600);
+await shot('06-cars-locked');
+await page.getByRole('button', { name: 'Back to menu' }).click();
+await page.getByRole('button', { name: /^Garage/ }).click();
+await page.waitForSelector('.garage', { timeout: 20000 });
+await page.locator('.gleft .card', { hasText: 'Turbo' }).first().click();
+await page.locator('.gright .card', { hasText: /^Billet/ }).click();
+await page.waitForTimeout(600);
+await shot('07-garage-locked');
+await page.getByRole('button', { name: 'Back to menu' }).click();
+await page.waitForSelector('.menu');
+await page.locator('.card.daily').click();
+await page.waitForSelector('.hud', { timeout: 20000 });
+await page.waitForTimeout(800);
+await shot('08-daily-start');
+console.log(errors.length ? errors.join('\n') : 'no page errors');
+await browser.close();
