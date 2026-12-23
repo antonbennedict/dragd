@@ -1,6 +1,6 @@
 // Writes dist/precache.json: every file the service worker downloads so the installed app runs offline.
 import { readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 export function writePrecache(dist = 'dist') {
   const files = [];
@@ -8,7 +8,7 @@ export function writePrecache(dist = 'dist') {
     for (const f of readdirSync(d)) {
       const p = join(d, f);
       if (statSync(p).isDirectory()) walk(p);
-      else files.push(relative(dist, p).replaceAll('\', '/'));
+      else files.push(relative(dist, p).split(sep).join('/'));
     }
   };
   walk(dist);

@@ -18,7 +18,15 @@ Diesel SUV drag racing for iPhone (Home Screen web app). Three.js + TypeScript +
 
 Keyboard (desktop): **W/↑** gas, **S/↓** brake (line-lock in the burnout), **E/Space/→** shift up, **Q/←** shift down, **N** nitrous.
 
-## Install on your iPhone Home Screen (private, offline)
+## Play
+
+**https://antonbennedict.github.io/dragd/**
+
+On iPhone: open it in **Safari**, tap **Share > Add to Home Screen > Add**, then open **Drag Diesel** from the Home Screen once while online and wait for **Ready to play offline**. After that it runs with no connection.
+
+Publish a new version with `npm run deploy` (builds and pushes `dist/` to the `gh-pages` branch). Only models whose licence allows sharing (see `data/models.json`) may be in `public/cars/` when you deploy.
+
+## Install from your PC instead (private, offline)
 
 The game is served from this PC over your own Wi-Fi only, so the licensed car model never goes on the internet.
 
