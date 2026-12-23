@@ -4,3 +4,5 @@ assets-raw/
 # Licensed car models: never push to a public remote.
 public/cars/
 *.log
+# Screenshots show the licensed model; keep them local.
+shots/

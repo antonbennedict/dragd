@@ -16,6 +16,8 @@ export interface EngineVoiceParams {
   /** m/s: wind, only on the player's voice. */
   wind?: number;
   nitrous?: boolean;
+  /** What the exhaust, turbo and intake parts do to the sound. */
+  sound?: { pipe: number; intake: number; turboPitch: number; turboVol: number };
 }
 
 /** Looping filtered-noise layer with its own gain (squeal, wind, nitrous hiss, crowd). */
@@ -45,6 +47,7 @@ class EngineVoice {
   private readonly squeal: ReturnType<typeof noiseLayer>;
   private readonly wind: ReturnType<typeof noiseLayer>;
   private readonly hiss: ReturnType<typeof noiseLayer>;
+  private readonly intake: ReturnType<typeof noiseLayer>;
 
   constructor(private readonly ctx: AudioContext, dest: AudioNode, cylinders: number, noise: AudioBuffer) {
     this.node = new AudioWorkletNode(ctx, 'diesel-engine', { outputChannelCount: [2] });
@@ -63,6 +66,7 @@ class EngineVoice {
     this.squeal = noiseLayer(ctx, noise, 'bandpass', 1500, 6, this.panner);
     this.wind = noiseLayer(ctx, noise, 'lowpass', 500, 0.7, this.panner);
     this.hiss = noiseLayer(ctx, noise, 'highpass', 3500, 0.7, this.panner);
+    this.intake = noiseLayer(ctx, noise, 'bandpass', 650, 1.2, this.panner);
   }
 
   set(p: EngineVoiceParams, flutter: (vol: number, pan: number) => void) {
@@ -71,7 +75,15 @@ class EngineVoice {
     this.node.parameters.get('load')!.setTargetAtTime(p.load, t, 0.03);
     this.node.parameters.get('turbo')!.setTargetAtTime(p.turbo, t, 0.05);
     this.node.parameters.get('limiter')!.value = p.limiter ? 1 : 0;
-    this.gain.gain.setTargetAtTime(p.volume, t, 0.05);
+    const snd = p.sound ?? { pipe: 0, intake: 0, turboPitch: 1, turboVol: 1 };
+    this.node.parameters.get('straightPipe')!.setTargetAtTime(snd.pipe, t, 0.1);
+    this.node.parameters.get('whistlePitch')!.setTargetAtTime(snd.turboPitch, t, 0.1);
+    this.node.parameters.get('whistleVol')!.setTargetAtTime(snd.turboVol, t, 0.1);
+    // Induction roar: louder with a big intake, opening up with rpm and load.
+    this.intake.filter.frequency.setTargetAtTime(400 + p.rpm * 0.12, t, 0.05);
+    this.intake.gain.gain.setTargetAtTime(p.volume * snd.intake * 0.22 * p.load * Math.min(1, p.rpm / 3500), t, 0.05);
+    // A free-flowing exhaust is simply louder.
+    this.gain.gain.setTargetAtTime(p.volume * (1 + 0.35 * snd.pipe), t, 0.05);
     this.panner.pan.setTargetAtTime(p.pan, t, 0.05);
     const shaft = p.shaftHz ?? 0;
     this.whine.frequency.setTargetAtTime(Math.max(20, shaft * 31), t, 0.03);
@@ -92,12 +104,12 @@ class EngineVoice {
     const t = this.ctx.currentTime;
     this.gain.gain.setTargetAtTime(0, t, 0.1);
     this.whineGain.gain.setTargetAtTime(0, t, 0.1);
-    for (const l of [this.squeal, this.wind, this.hiss]) l.gain.gain.setTargetAtTime(0, t, 0.1);
+    for (const l of [this.squeal, this.wind, this.hiss, this.intake]) l.gain.gain.setTargetAtTime(0, t, 0.1);
     setTimeout(() => {
       try {
         this.node.disconnect();
         this.whine.stop();
-        for (const l of [this.squeal, this.wind, this.hiss]) l.src.stop();
+        for (const l of [this.squeal, this.wind, this.hiss, this.intake]) l.src.stop();
       } catch { /* already gone */ }
     }, 600);
   }
@@ -157,12 +169,12 @@ export class GameAudio {
     return this.ctx?.state === 'running';
   }
 
-  setEngines(cylinders: number[]) {
+  setEngines(cylinders: number[], crowd = true) {
     for (const v of this.voices) v.stop();
     this.voices = [];
     if (!this.ctx || !this.master || !this.ready) return;
     this.voices = cylinders.map((c) => new EngineVoice(this.ctx!, this.master!, c, this.noise!));
-    this.startCrowd();
+    if (crowd) this.startCrowd();
   }
 
   update(params: EngineVoiceParams[]) {

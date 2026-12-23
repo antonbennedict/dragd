@@ -32,23 +32,40 @@ function flakeNormal(): THREE.CanvasTexture {
 }
 
 export function paintMaterial(p: PaintSpec): THREE.MeshPhysicalMaterial {
-  const base = {
-    name: 'paint',
-    color: new THREE.Color(p.color),
-    clearcoat: 1,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 1.1,
-  };
+  const m = new THREE.MeshPhysicalMaterial({ name: 'paint' });
+  setPaint(m, p);
+  return m;
+}
+
+/** Apply a colour and finish to an existing paint material (garage changes, no new material). */
+export function setPaint(m: THREE.MeshPhysicalMaterial, p: PaintSpec) {
+  const hadMap = !!m.normalMap;
+  const hadIri = m.iridescence > 0;
+  const hadSheen = m.sheen > 0;
+  m.color.set(p.color);
+  m.clearcoat = 1;
+  m.clearcoatRoughness = 0.03;
+  m.envMapIntensity = 1.1;
+  m.iridescence = 0;
+  m.sheen = 0;
+  m.normalMap = null;
   switch (p.finish) {
     case 'metallic':
-      return new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.7, roughness: 0.38, normalMap: flakeNormal(), normalScale: new THREE.Vector2(0.06, 0.06) });
+      Object.assign(m, { metalness: 0.7, roughness: 0.38, normalMap: flakeNormal() });
+      m.normalScale.set(0.06, 0.06);
+      break;
     case 'pearl':
-      return new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.25, roughness: 0.3, iridescence: 0.35, iridescenceIOR: 1.6, sheen: 0.3, sheenColor: new THREE.Color(0xfff2e6), normalMap: flakeNormal(), normalScale: new THREE.Vector2(0.03, 0.03) });
+      Object.assign(m, { metalness: 0.25, roughness: 0.3, iridescence: 0.35, iridescenceIOR: 1.6, sheen: 0.3, normalMap: flakeNormal() });
+      m.sheenColor.set(0xfff2e6);
+      m.normalScale.set(0.03, 0.03);
+      break;
     case 'matte':
-      return new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.15, roughness: 0.72, clearcoat: 0 });
+      Object.assign(m, { metalness: 0.15, roughness: 0.72, clearcoat: 0 });
+      break;
     default:
-      return new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.05, roughness: 0.22 });
+      Object.assign(m, { metalness: 0.05, roughness: 0.22 });
   }
+  if (hadMap !== !!m.normalMap || hadIri !== m.iridescence > 0 || hadSheen !== m.sheen > 0) m.needsUpdate = true;
 }
 
 /**

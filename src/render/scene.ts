@@ -33,6 +33,11 @@ export class SceneRenderer {
   /** Background blur length in screen pixels; set each frame from car speed. */
   blurPx = 0;
   envSource: 'procedural' | 'hdri' = 'procedural';
+  stage: 'track' | 'garage' = 'track';
+  private studioTarget: THREE.WebGLRenderTarget | null = null;
+  private readonly trackLights = new THREE.Group();
+  /** Studio garage: floor, cyclorama wall, softboxes and its own lights. Hidden on the strip. */
+  readonly garage = new THREE.Group();
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality;
@@ -41,6 +46,9 @@ export class SceneRenderer {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.applyQuality();
+    this.scene.add(this.trackLights);
+    this.buildGarage();
+    this.scene.add(this.garage);
     this.buildEnvironment();
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
@@ -48,6 +56,8 @@ export class SceneRenderer {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.contextLost = false;
+      this.studioTarget?.dispose();
+      this.studioTarget = null;
       this.buildEnvironment();
     });
     window.addEventListener('resize', () => this.resize());
@@ -109,27 +119,109 @@ export class SceneRenderer {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envTarget?.dispose();
     this.envTarget = pmrem.fromScene(envScene, 0.015);
-    this.scene.environment = this.envTarget.texture;
     pmrem.dispose();
     this.envSource = 'procedural';
     void this.tryHdri();
 
-    this.scene.background = new THREE.Color(0x05060a);
-    this.scene.fog = new THREE.Fog(0x07080c, 140, 700);
-    for (const l of this.scene.children.filter((c) => (c as THREE.Light).isLight)) this.scene.remove(l);
+    this.trackLights.clear();
     const hemi = new THREE.HemisphereLight(0x8d9ab8, 0x1d1813, 0.32);
     hemi.layers.enableAll();
-    this.scene.add(hemi);
+    this.trackLights.add(hemi);
     // Main floodlight: high, warm, from the camera side, so the side of the car the player sees is lit.
     const key = new THREE.DirectionalLight(0xffe7c4, 1.7);
     key.position.set(-15, 28, 30);
     key.layers.enableAll();
-    this.scene.add(key);
+    this.trackLights.add(key);
     // Cool rim from behind the cars to separate them from the dark wall.
     const rim = new THREE.DirectionalLight(0xb8c8ff, 0.7);
     rim.position.set(10, 12, -30);
     rim.layers.enableAll();
-    this.scene.add(rim);
+    this.trackLights.add(rim);
+    this.setStage(this.stage);
+  }
+
+  /** Studio for the garage: dark floor, curved wall, big softboxes overhead. */
+  private buildGarage() {
+    const g = this.garage;
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.32, metalness: 0.1 }));
+    floor.rotation.x = -Math.PI / 2;
+    g.add(floor);
+    // Turntable ring under the car.
+    const ring = new THREE.Mesh(new THREE.RingGeometry(3.05, 3.12, 96), new THREE.MeshBasicMaterial({ color: 0x3a3426 }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.004;
+    g.add(ring);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 9, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x101013, roughness: 0.9, side: THREE.BackSide }));
+    wall.position.y = 4.5;
+    g.add(wall);
+    const boxMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.92).multiplyScalar(1.6) });
+    for (const x of [-2.2, 2.2]) {
+      const sb = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.2), boxMat);
+      sb.rotation.x = Math.PI / 2;
+      sb.position.set(x, 5.2, 0);
+      g.add(sb);
+    }
+    const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x17161a, 0.5);
+    const key = new THREE.DirectionalLight(0xfff3e4, 1.6);
+    key.position.set(2, 9, 4);
+    const fill = new THREE.DirectionalLight(0xc8d6ff, 0.55);
+    fill.position.set(-6, 3, -5);
+    for (const l of [hemi, key, fill]) {
+      l.layers.enableAll();
+      g.add(l);
+    }
+    g.visible = false;
+  }
+
+  private studioEnv(): THREE.Texture {
+    if (this.studioTarget) return this.studioTarget.texture;
+    const env = new THREE.Scene();
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: 0x0c0c0e, side: THREE.BackSide })));
+    const panel = (w: number, h: number, k: number, pos: [number, number, number]) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.93).multiplyScalar(k), side: THREE.DoubleSide }));
+      m.position.set(...pos);
+      m.lookAt(0, 0.8, 0);
+      env.add(m);
+    };
+    // Two long softboxes overhead (clean roof and hood lines), a strip each side, a dim one at the front.
+    panel(9, 2.4, 6, [-2.5, 9, 0]);
+    panel(9, 2.4, 6, [2.5, 9, 0]);
+    panel(12, 1.2, 3, [0, 3.5, 12]);
+    panel(12, 1.2, 2.2, [0, 3.5, -12]);
+    panel(4, 2, 1.2, [12, 1.5, 0]);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: 0x141416 }));
+    floor.rotation.x = -Math.PI / 2;
+    env.add(floor);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.studioTarget = pmrem.fromScene(env, 0.02);
+    pmrem.dispose();
+    return this.studioTarget.texture;
+  }
+
+  /** Shift the picture's centre sideways (px) so the car sits in the gap between side panels. */
+  setCenterOffset(px: number) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (Math.abs(px) < 1) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(w, h, -px, 0, w, h);
+  }
+
+  /** Switch between the night strip and the garage studio (lights, reflections, background). */
+  setStage(stage: 'track' | 'garage') {
+    this.stage = stage;
+    const garage = stage === 'garage';
+    this.garage.visible = garage;
+    this.trackLights.visible = !garage;
+    if (garage) {
+      this.scene.environment = this.studioEnv();
+      this.scene.background = new THREE.Color(0x0c0c0e);
+      this.scene.fog = null;
+      this.blurPx = 0;
+    } else {
+      if (this.envTarget) this.scene.environment = this.envTarget.texture;
+      this.scene.background = new THREE.Color(0x05060a);
+      this.scene.fog = new THREE.Fog(0x07080c, 140, 700);
+    }
   }
 
   private async tryHdri() {
@@ -142,7 +234,7 @@ export class SceneRenderer {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       this.envTarget?.dispose();
       this.envTarget = pmrem.fromEquirectangular(tex);
-      this.scene.environment = this.envTarget.texture;
+      if (this.stage === 'track') this.scene.environment = this.envTarget.texture;
       tex.dispose();
       pmrem.dispose();
       this.envSource = 'hdri';
@@ -254,5 +346,69 @@ export class CameraDirector {
 
   get elapsed() {
     return this.modeT;
+  }
+}
+
+export type GarageFocus = 'overview' | 'front' | 'rear' | 'side' | 'wheel' | 'top' | 'interior';
+
+const FOCUS: Record<GarageFocus, { az: number; el: number; dist: number; t: [number, number, number] }> = {
+  overview: { az: 0.75, el: 0.16, dist: 9.5, t: [0, 0.85, 0] },
+  front: { az: 0.38, el: 0.16, dist: 8, t: [1.2, 0.75, 0] },
+  rear: { az: Math.PI - 0.5, el: 0.2, dist: 8, t: [-1.2, 0.85, 0] },
+  side: { az: Math.PI / 2, el: 0.08, dist: 9.5, t: [0, 0.85, 0] },
+  wheel: { az: 1.15, el: 0.06, dist: 5, t: [1.2, 0.5, 0.6] },
+  top: { az: 0.6, el: 0.5, dist: 8.5, t: [0.5, 1.1, 0] },
+  interior: { az: Math.PI / 2 + 0.1, el: 0.12, dist: 5, t: [-0.3, 1.15, 0] },
+};
+
+/** Garage camera: drag to orbit, pinch to zoom, glides to the part being edited. */
+export class GarageCamera {
+  private az = FOCUS.overview.az;
+  private el = FOCUS.overview.el;
+  private dist = FOCUS.overview.dist;
+  private readonly target = new THREE.Vector3(...FOCUS.overview.t);
+  private goal = { ...FOCUS.overview, t: new THREE.Vector3(...FOCUS.overview.t) };
+  private idle = 0;
+
+  constructor(private readonly camera: THREE.PerspectiveCamera) {}
+
+  focus(f: GarageFocus) {
+    const p = FOCUS[f];
+    // Go the short way round.
+    let az = p.az;
+    while (az - this.az > Math.PI) az -= Math.PI * 2;
+    while (this.az - az > Math.PI) az += Math.PI * 2;
+    this.goal = { ...p, az, t: new THREE.Vector3(...p.t) };
+    this.idle = 0;
+  }
+
+  orbit(dx: number, dy: number) {
+    this.goal.az += dx * 0.008;
+    this.goal.el = Math.max(0.02, Math.min(1.2, this.goal.el + dy * 0.006));
+    this.idle = 0;
+  }
+
+  zoom(scale: number) {
+    this.goal.dist = Math.max(3.5, Math.min(14, this.goal.dist / scale));
+    this.idle = 0;
+  }
+
+  update(dt: number) {
+    this.idle += dt;
+    const k = 1 - Math.exp(-dt * 5);
+    this.az += (this.goal.az - this.az) * k;
+    this.el += (this.goal.el - this.el) * k;
+    this.dist += (this.goal.dist - this.dist) * k;
+    this.target.lerp(this.goal.t, k);
+    // A slow drift when left alone, like a turntable.
+    if (this.idle > 8) this.goal.az += dt * 0.05;
+    const portraitish = this.camera.aspect < 1.6 ? 1.15 : 1;
+    const d = this.dist * portraitish;
+    this.camera.position.set(
+      this.target.x + Math.cos(this.el) * Math.cos(this.az) * d,
+      Math.max(0.15, this.target.y + Math.sin(this.el) * d),
+      this.target.z + Math.cos(this.el) * Math.sin(this.az) * d,
+    );
+    this.camera.lookAt(this.target);
   }
 }

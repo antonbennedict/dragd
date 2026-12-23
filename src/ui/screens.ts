@@ -36,6 +36,7 @@ export interface RivalInfo {
 
 export interface MenuHandlers {
   onRace(rivalId: string | null): void;
+  onGarage(): void;
   onSettings(patch: Partial<SaveData['settings']>): void;
   onExport(): void;
   onImport(file: File): void;
@@ -87,15 +88,18 @@ export function menuScreen(cars: CarSpec[], realModels: Set<string>, rivals: Riv
   return h('div.menu', {},
     h('div.side.carbon', {},
       h('div.brand', { html: 'DRAG <span>DIESEL</span>' }),
+      h('div.cash.num', {}, s.freeParts ? 'Free parts (testing)' : `${money(save.cash)}`),
       h('div.label', {}, 'Car'), carList, specBox),
     h('div', {}),
     h('div.side.carbon', {},
       h('div.label', {}, 'Opponent'), rivalList,
       h('div.label', {}, 'Shifting'), seg<ShiftMode>(['manual', 'auto'], s.shiftMode, (v) => handlers.onSettings({ shiftMode: v })),
       h('div.label', {}, 'Quality'), seg<Quality>(['low', 'medium', 'high'], s.quality, (v) => handlers.onSettings({ quality: v })),
+      h('div.label', {}, 'Parts'), seg(['normal', 'free'], s.freeParts ? 'free' : 'normal', (v) => handlers.onSettings({ freeParts: v === 'free' }), ['Cost cash', 'Free (testing)']),
       h('div.label', {}, 'Dev overlay'), seg(['off', 'on'], s.devOverlay ? 'on' : 'off', (v) => handlers.onSettings({ devOverlay: v === 'on' })),
       h('div.actions', {},
         h('button.btn.primary', { onclick: () => handlers.onRace(rival) }, 'Race'),
+        h('button.btn', { onclick: () => handlers.onGarage() }, 'Garage'),
         h('button.btn', { onclick: () => handlers.onRace(null) }, 'Test and Tune'),
         h('div.seg.two', {},
           h('button', { onclick: () => handlers.onExport() }, 'Export save'),
@@ -106,6 +110,8 @@ export function menuScreen(cars: CarSpec[], realModels: Set<string>, rivals: Riv
   );
 }
 
+const money = (n: number) => `₱${Math.round(n).toLocaleString('en-US')}`;
+
 export interface SlipView {
   title: string;
   won: boolean | null;
@@ -114,6 +120,9 @@ export interface SlipView {
   best: Timeslip | null;
   newBest: boolean;
   why: string[];
+  payout: { label: string; amount: number }[];
+  wear: { name: string; after: number }[];
+  money(n: number): string;
   onAgain(): void;
   onMenu(): void;
 }
@@ -154,6 +163,9 @@ export function slipScreen(v: SlipView): HTMLElement {
         h('div.quote', { style: 'margin-top:6px' }, `“${v.rival.quote}”`)) : h('div', {}),
       v.why.length ? h('div.why', { html: v.why.join(' ') }) : null,
       h('div.row', {},
+        h('div.payout', {},
+          v.payout.length ? h('div', {}, h('b', {}, `+${v.money(v.payout.reduce((a, p) => a + p.amount, 0))}`), ' ', v.payout.map((p) => `${p.label} ${v.money(p.amount)}`).join(' · ')) : null,
+          ...v.wear.map((w) => h('div.worse', {}, w.after <= 0 ? `${w.name} broke. Repair it in the garage (Service).` : `${w.name} wore to ${Math.round(w.after * 100)}% health: it is running past its limit.`))),
         h('button.btn', { onclick: v.onMenu }, 'Menu'),
         h('button.btn.primary', { onclick: v.onAgain }, v.rival ? 'Rematch' : 'Run again')),
     ),

@@ -10,6 +10,9 @@ class DieselEngine extends AudioWorkletProcessor {
       { name: 'cylinders', defaultValue: 4, minValue: 1, maxValue: 12, automationRate: 'k-rate' },
       { name: 'straightPipe', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'limiter', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      // Turbo size: bigger turbos whistle lower and louder.
+      { name: 'whistlePitch', defaultValue: 1, minValue: 0.4, maxValue: 2, automationRate: 'k-rate' },
+      { name: 'whistleVol', defaultValue: 1, minValue: 0, maxValue: 3, automationRate: 'k-rate' },
     ];
   }
 
@@ -45,6 +48,8 @@ class DieselEngine extends AudioWorkletProcessor {
     const cyls = Math.round(p.cylinders[0]);
     const pipe = p.straightPipe[0];
     const limiter = p.limiter[0] > 0.5;
+    const wPitch = p.whistlePitch[0];
+    const wVol = p.whistleVol[0];
     const sr = sampleRate;
     for (let i = 0; i < L.length; i++) {
       this.rpmSmooth += (rpmT - this.rpmSmooth) * 0.0015;
@@ -74,10 +79,10 @@ class DieselEngine extends AudioWorkletProcessor {
       this.hp += (n - this.hp) * 0.35;
       const clatter = (n - this.hp) * this.clat * 0.5;
       // Turbo whistle rises with shaft speed.
-      const wf = 1800 + 6200 * Math.pow(Math.min(1.4, turbo), 1.2);
+      const wf = (1800 + 6200 * Math.pow(Math.min(1.4, turbo), 1.2)) * wPitch;
       this.whPhase += wf / sr;
       if (this.whPhase > 1) this.whPhase -= 1;
-      const whistle = Math.sin(2 * Math.PI * this.whPhase) * 0.05 * turbo * turbo * (0.4 + 0.6 * load);
+      const whistle = Math.sin(2 * Math.PI * this.whPhase) * 0.05 * wVol * turbo * turbo * (0.4 + 0.6 * load);
       const s = Math.tanh((this.lp2 * 2.2 + clatter + whistle) * 1.6) * 0.6;
       L[i] = s;
       R[i] = s;

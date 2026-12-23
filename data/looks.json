@@ -1,0 +1,40 @@
+{
+  "_note": "Visual customisation: colours and prices (pesos). Which looks a car can show comes from data/models.json 'supports'.",
+  "palette": [
+    { "name": "Silver", "hex": "#9ea3a8" },
+    { "name": "Super white", "hex": "#e9eaec" },
+    { "name": "Attitude black", "hex": "#121316" },
+    { "name": "Gunmetal", "hex": "#4a4e54" },
+    { "name": "Dark red", "hex": "#6e0f14" },
+    { "name": "Signal red", "hex": "#b3141b" },
+    { "name": "Diesel amber", "hex": "#e89a12" },
+    { "name": "Sand", "hex": "#b8a688" },
+    { "name": "Army green", "hex": "#4b5238" },
+    { "name": "Teal", "hex": "#0f5c63" },
+    { "name": "Navy", "hex": "#1a2a4f" },
+    { "name": "Royal blue", "hex": "#1f4fbf" }
+  ],
+  "rims": [
+    { "name": "Silver", "hex": "#c9cdd2" },
+    { "name": "Gunmetal", "hex": "#3d4046" },
+    { "name": "Gloss black", "hex": "#151517" },
+    { "name": "Bronze", "hex": "#8a6a3a" },
+    { "name": "White", "hex": "#e6e6e6" },
+    { "name": "Amber", "hex": "#e89a12" }
+  ],
+  "prices": {
+    "paint": 18000,
+    "finish": 6000,
+    "twoTone": 12000,
+    "wrap": 15000,
+    "sponsors": 4000,
+    "number": 2000,
+    "rimColor": 6000,
+    "tint": 3500,
+    "lightColor": 4000,
+    "rideMm": 0,
+    "camberDeg": 0,
+    "exhaustExit": 9000
+  },
+  "notSupported": "This model has no separate bumpers, hood, grille, side skirts, roof rack, spoiler or wheels to swap, so those parts are left out for it rather than floating or clipping."
+}

@@ -5,7 +5,14 @@ import type { PaintSpec } from '../render/materials';
 import { GameAudio } from '../audio/audio';
 import type { KeyValueStore, Lifecycle } from '../platform/types';
 import { buildBlockout, loadCarModel, type CarVisual } from '../render/car-rig';
-import { CameraDirector, SceneRenderer } from '../render/scene';
+import { CameraDirector, GarageCamera, SceneRenderer } from '../render/scene';
+import { defaultLivery, type Livery } from '../render/livery';
+import economyJson from '../../data/economy.json';
+import { applyWear, compileBuild, PARTS } from '../sim/build';
+import { runDyno } from '../sim/dyno';
+import { evaluateStress } from '../sim/stress';
+import { GarageController } from './garage';
+import { garageScreen } from '../ui/garage';
 import { Smoke } from '../render/smoke';
 import { setSharp } from '../render/post';
 import { buildTrack, LANE_Z, type Track } from '../render/track';
@@ -31,10 +38,9 @@ interface RivalDef extends RivalInfo {
 }
 
 const RIVALS = rivalsJson.rivals as unknown as RivalDef[];
-const MODELS = modelsJson.cars as unknown as Record<string, { paint?: PaintSpec }>;
+const MODELS = modelsJson.cars as unknown as Record<string, { paint?: PaintSpec; supports?: string[] }>;
 const DEFAULT_PAINT: PaintSpec = { color: '#a9adb2', finish: 'metallic' };
-/** Phase 1 demo kit so the nitrous button can be tried. Phase 3 makes it a real part. */
-const DEMO_NITROUS = { nitrousKw: 35, nitrousBottleKg: 2.2 };
+const paintFor = (id: string): PaintSpec => MODELS[id]?.paint ?? DEFAULT_PAINT;
 const SMOKE_MAX: Record<Quality, number> = { low: 350, medium: 700, high: 1200 };
 
 function describeBuild(car: CarSpec, t: Partial<Tune>): string[] {
@@ -69,7 +75,11 @@ export class Game {
   private last = 0;
   private prevX: number[] = [];
   private wheelAngle: number[][] = [];
-  private screen: 'menu' | 'race' | 'slip' = 'menu';
+  private screen: 'menu' | 'race' | 'slip' | 'garage' = 'menu';
+  private garageCam!: GarageCamera;
+  private garageView: ReturnType<typeof garageScreen> | null = null;
+  private wear: { name: string; after: number }[] = [];
+  private payout: { label: string; amount: number }[] = [];
   private dev: HTMLElement | null = null;
   private realModels = new Set<string>();
   private eventCursor = 0;
@@ -77,6 +87,7 @@ export class Game {
   private paused = false;
   private menuVisual: CarVisual | null = null;
   private tips: THREE.Vector3[] = [];
+  private playerSound: ReturnType<typeof compileBuild>['sound'] | undefined;
   private lastCamX = 0;
 
   constructor(store: KeyValueStore, lifecycle: Lifecycle, audio: GameAudio) {
@@ -109,6 +120,7 @@ export class Game {
       void this.save.save();
     };
     this.director = new CameraDirector(this.renderer.camera);
+    this.garageCam = new GarageCamera(this.renderer.camera);
     this.track = buildTrack(this.renderer.quality);
     this.renderer.scene.add(this.track.group);
     this.smoke = new Smoke(SMOKE_MAX[this.renderer.quality]);
@@ -132,28 +144,52 @@ export class Game {
     return this.cars.find((c) => c.id === id) ?? this.cars[0]!;
   }
 
-  private async visualFor(car: CarSpec, tint?: number): Promise<CarVisual> {
+  /** The player's saved build and looks for a car. */
+  private carSave(id: string) {
+    return this.save.car(id, paintFor(id));
+  }
+
+  private async visualFor(car: CarSpec, livery: Livery, tint?: number): Promise<CarVisual> {
     const front = car.drivetrain !== '4x2';
     if (this.realModels.has(car.id)) {
       try {
-        return await loadCarModel(`cars/${car.id}/race.glb`, front, true, MODELS[car.id]?.paint ?? DEFAULT_PAINT);
+        return await loadCarModel(`cars/${car.id}/race.glb`, front, true, livery, MODELS[car.id]?.supports ?? []);
       } catch (e) {
         console.warn('Model failed, using placeholder', e);
       }
     }
-    return buildBlockout(4.8, tireRadiusM(car.tire), 2.75, front, true, tint);
+    const v = buildBlockout(4.8, tireRadiusM(car.tire), 2.75, front, true, tint);
+    if (tint === undefined) v.applyLivery(livery, new Set());
+    return v;
   }
 
+  /** Player car visual with its saved looks and fitted visual parts. */
+  private async playerVisual(car: CarSpec): Promise<CarVisual> {
+    const cs = this.carSave(car.id);
+    const v = await this.visualFor(car, cs.livery);
+    v.applyLivery(cs.livery, compileBuild(car, cs.build).visuals);
+    return v;
+  }
+
+  private menuLoad = 0;
   private async showMenuCar() {
+    // Only the latest request wins if the player taps around while a model loads.
+    const token = ++this.menuLoad;
+    const next = await this.playerVisual(this.car(this.save.data.settings.carId));
+    if (token !== this.menuLoad) {
+      next.dispose();
+      return;
+    }
     this.menuVisual?.dispose();
     if (this.menuVisual) this.renderer.scene.remove(this.menuVisual.root);
-    this.menuVisual = await this.visualFor(this.car(this.save.data.settings.carId));
-    setSharp(this.menuVisual.root);
-    this.renderer.scene.add(this.menuVisual.root);
-    this.menuVisual.update(-6, LANE_Z.player, 0, 0, 0, 0);
+    this.menuVisual = next;
+    setSharp(next.root);
+    this.renderer.scene.add(next.root);
+    next.update(-6, LANE_Z.player, 0, 0, 0, 0);
   }
 
   showMenu() {
+    this.leaveGarage();
     this.screen = 'menu';
     if (this.renderer) this.renderer.blurPx = 0;
     this.audio.stopEngines();
@@ -163,6 +199,7 @@ export class Game {
     const rivals: RivalInfo[] = RIVALS;
     this.ui.replaceChildren(menuScreen(this.cars, this.realModels, rivals, this.save.data, {
       onRace: (id) => void this.startRace(id),
+      onGarage: () => void this.showGarage(),
       onCar: () => { void this.save.save(); void this.showMenuCar(); },
       onSettings: (patch) => {
         Object.assign(this.save.data.settings, patch);
@@ -174,6 +211,40 @@ export class Game {
       onImport: (f) => void this.importSave(f),
     }));
     this.updateDev();
+  }
+
+  /** Garage: studio stage, orbit camera, the car on the turntable. */
+  async showGarage() {
+    this.audio.stopEngines();
+    this.clearRace();
+    const car = this.car(this.save.data.settings.carId);
+    this.carSave(car.id);
+    await this.showMenuCar();
+    if (!this.menuVisual) return;
+    const vis = this.menuVisual;
+    this.track.group.visible = false;
+    this.renderer.setStage('garage');
+    this.screen = 'garage';
+    // Car centred on the turntable.
+    vis.update(vis.frontTyreX, 0, 0, 0, 0, 0);
+    vis.setGarage(true);
+    const ctrl = new GarageController(car, this.save, vis, this.garageCam, this.audio, () => void this.save.save());
+    this.garageView = garageScreen(ctrl, () => this.showMenu());
+    this.ui.replaceChildren(this.garageView.el);
+    this.updateDev();
+  }
+
+  private leaveGarage() {
+    if (!this.garageView) return;
+    this.garageView.dispose();
+    this.garageView = null;
+    this.audio.stopEngines();
+    this.track.group.visible = true;
+    this.renderer.setStage('track');
+    this.renderer.setCenterOffset(0);
+    this.menuVisual?.dispose();
+    if (this.menuVisual) this.renderer.scene.remove(this.menuVisual.root);
+    this.menuVisual = null;
   }
 
   private exportSave() {
@@ -216,9 +287,12 @@ export class Game {
       this.menuVisual.dispose();
       this.menuVisual = null;
     }
+    this.leaveGarage();
     const s = this.save.data.settings;
     const playerCar = this.car(s.carId);
-    const playerTune: Tune = { ...stockTune(playerCar), ...DEMO_NITROUS };
+    const compiled = compileBuild(playerCar, this.carSave(playerCar.id).build);
+    const playerTune: Tune = compiled.tune;
+    this.playerSound = compiled.sound;
     const lanes: LaneSetup[] = [{ car: playerCar, tune: playerTune, name: 'You' }];
     this.rival = rivalId ? RIVALS.find((r) => r.id === rivalId) ?? null : null;
     if (this.rival) {
@@ -228,7 +302,7 @@ export class Game {
     this.race = new Race(lanes, (Date.now() & 0xffff) + 1);
     this.eventCursor = 0;
     this.slipShownAt = null;
-    this.visuals = await Promise.all(lanes.map((l, i) => this.visualFor(l.car, i === 1 ? 0x6f6f78 : undefined)));
+    this.visuals = await Promise.all(lanes.map((l, i) => (i === 0 ? this.playerVisual(l.car) : this.visualFor(l.car, defaultLivery(paintFor(l.car.id)), 0x6f6f78))));
     for (const v of this.visuals) {
       setSharp(v.root);
       this.renderer.scene.add(v.root);
@@ -288,7 +362,7 @@ export class Game {
           if (e.lane === 0) this.hud?.flashGrade(e.shift.grade);
           // A puff of black on every shift as the fuel comes back in ahead of the boost.
           const tip = this.tips[e.lane];
-          if (tip) this.smoke.burst(tip, 7, 0.55, race.lanes[e.lane]!.vehicle.state.v);
+          if (tip) this.smoke.burst(tip, 7, 0.55, race.lanes[e.lane]!.vehicle.state.v, this.visuals[e.lane]?.exhaustDir);
           break;
         }
         case 'finish': {
@@ -312,6 +386,7 @@ export class Game {
     const won = rivalLane ? winner === 0 : null;
     const best = this.save.data.best[you.setup.car.id] ?? null;
     const newBest = this.save.recordRun(you.setup.car.id, you.timer.slip);
+    this.settleRun(won, newBest);
     void this.save.save();
     if (rivalLane) {
       const other = race.lanes[1]!;
@@ -330,9 +405,36 @@ export class Game {
       best,
       newBest,
       why: explainResult(you, rivalLane, !!won),
+      payout: this.payout,
+      wear: this.wear,
+      money: (n) => `${PARTS.currency}${Math.round(n).toLocaleString('en-US')}`,
       onAgain: () => void this.startRace(this.rival?.id ?? null),
       onMenu: () => this.showMenu(),
     }));
+  }
+
+  /**
+   * Cash for the run and wear on parts that ran past their limits. Wear comes from the same stress figures
+   * the garage shows, so a part only wears after the player has been warned.
+   */
+  private settleRun(won: boolean | null, newBest: boolean) {
+    const race = this.race!;
+    const you = race.player;
+    const E = economyJson;
+    this.payout = [];
+    this.wear = [];
+    if (!you.timer.started) return;
+    if (won === true) this.payout.push({ label: 'Win', amount: E.win });
+    else if (won === false && !you.timer.slip.redLight) this.payout.push({ label: 'Race', amount: E.loss });
+    const perfect = you.vehicle.state.shiftLog.filter((sh) => sh.grade === 'perfect').length;
+    if (perfect) this.payout.push({ label: `${perfect} perfect shift${perfect > 1 ? 's' : ''}`, amount: perfect * E.perfectShift });
+    if (newBest) this.payout.push({ label: 'Personal best', amount: E.personalBest });
+    for (const p of this.payout) this.save.earn(p.amount);
+    const car = you.setup.car;
+    const cs = this.carSave(car.id);
+    const c = compileBuild(car, cs.build);
+    const stress = evaluateStress(car, c.tune, c.ratings, runDyno(car, c.tune, c.tune.nitrousKw > 0));
+    this.wear = applyWear(cs.build, stress).map((w) => ({ name: PARTS.damage.components[w.id].name, after: w.after }));
   }
 
   private frame(now: number) {
@@ -358,6 +460,15 @@ export class Game {
         this.slipShownAt ??= now;
         if (now - this.slipShownAt > 1600) this.finishRace();
       }
+    } else if (this.screen === 'garage' && this.garageView && this.menuVisual) {
+      this.garageCam.update(dt);
+      this.garageView.update(dt);
+      const v = this.menuVisual;
+      v.update(v.frontTyreX, 0, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
+      v.updateLights(this.renderer.camera, false, 0.3);
+      // Centre the car in the gap between the two panels.
+      const r = this.garageView.el.querySelector('.orbit')?.getBoundingClientRect();
+      if (r && r.width > 0) this.renderer.setCenterOffset(r.left + r.width / 2 - window.innerWidth / 2);
     } else if (this.menuVisual) {
       this.director.update(dt, { x: -6, z: LANE_Z.player, v: 0 }, null);
       this.menuVisual.update(-6, LANE_Z.player, 0, 0, 0, Math.sin(now * 0.07) * 0.0012);
@@ -399,7 +510,7 @@ export class Game {
       this.tips[i] = tip;
       const rear = [new THREE.Vector3(x - vis.frontTyreX - 1.4, 0.25, z + 0.8), new THREE.Vector3(x - vis.frontTyreX - 1.4, 0.25, z - 0.8)];
       const idleHaze = s.v < 1 ? 0.04 : 0;
-      this.smoke.emit(`car${i}`, dt, tip, rear, s.v, Math.max(idleHaze, s.smoke * (0.3 + s.load)), s.tireSmoke, SMOKE_MAX[this.renderer.quality] / 6);
+      this.smoke.emit(`car${i}`, dt, tip, rear, s.v, Math.max(idleHaze, s.smoke * (0.3 + s.load)), s.tireSmoke, SMOKE_MAX[this.renderer.quality] / 6, vis.exhaustDir);
       if (i === 0) this.hud?.update(s, dt);
       const rel = x - (race.player.vehicle.state.x);
       const dist = Math.hypot(rel, z - LANE_Z.player);
@@ -414,6 +525,7 @@ export class Game {
         squeal: s.tireSmoke,
         wind: i === 0 ? s.v : 0,
         nitrous: s.nitrousActive,
+        sound: i === 0 ? this.playerSound : undefined,
       });
       // Cold start: the starter cranks for the first second of the session, then it catches.
       const last = audioParams[audioParams.length - 1]!;

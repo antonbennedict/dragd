@@ -1,5 +1,5 @@
 {
-  "_note": "Per-car model cleanup settings for tools/blender/clean_car.py. Source material names are mapped to the model contract: paint, glass, chrome, plastic, rubber, light, plus rim, interior, trim (extra names the runtime understands). Unmapped materials keep their name and render as-is.",
+  "_note": "Per-car model cleanup settings for tools/blender/clean_car.py. Source material names are mapped to the model contract: paint, glass, chrome, plastic, rubber, light, plus rim, interior, trim (extra names the runtime understands). Unmapped materials keep their name and render as-is. 'supports' lists the add-on visuals that were checked on this model and sit cleanly (no floating or clipping).",
   "cars": {
     "fortuner_1kd": {
       "source": "assets-raw/fortuner_1kd/source/fortuner.glb",
@@ -38,7 +38,23 @@
       "paint": {
         "color": "#9ea3a8",
         "finish": "metallic"
-      }
+      },
+      "supports": [
+        "paint",
+        "twoTone",
+        "wrap",
+        "sponsors",
+        "number",
+        "rimColor",
+        "tint",
+        "lightColor",
+        "ride",
+        "camber",
+        "exhaustSide",
+        "exhaustStack",
+        "fmic",
+        "cage"
+      ]
     }
   }
 }

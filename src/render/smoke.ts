@@ -58,6 +58,8 @@ function makeFlipbook(): THREE.CanvasTexture {
  * (flipbook), grow, rise, drift with the wind, linger, fade into the ground with no hard edge, and pick up
  * the warm colour of the light poles they pass.
  */
+const BACK = new THREE.Vector3(-1, 0, 0);
+
 export class Smoke {
   readonly mesh: THREE.Mesh;
   private readonly geo: THREE.InstancedBufferGeometry;
@@ -178,13 +180,15 @@ export class Smoke {
    * Emit for one car this frame. `density` 0..1 from the sim (black exhaust), `tire` 0..1 (white tyre smoke).
    * Exhaust exits backwards out of the pipe; tyre smoke rolls out low and wide behind the driven wheels.
    */
-  emit(key: string, dt: number, exhaust: THREE.Vector3, rearWheels: THREE.Vector3[], carVel: number, density: number, tire: number, rate: number) {
+  emit(key: string, dt: number, exhaust: THREE.Vector3, rearWheels: THREE.Vector3[], carVel: number, density: number, tire: number, rate: number, dir: THREE.Vector3 = BACK) {
     let budget = (this.carry.get(key) ?? 0) + dt * rate * (density * 1.3 + tire * 1.8);
     const v = this.tmp;
     while (budget >= 1) {
       budget -= 1;
       if (Math.random() < density / Math.max(1e-3, density + tire)) {
-        v.set(carVel * 0.6 - 2.5 - Math.random() * 2, 0.2 + Math.random() * 0.6, (Math.random() - 0.5) * 1.2);
+        // Out of the pipe along its direction (rear, side exit or hood stack), then carried by the car's wake.
+        const out = 2.5 + Math.random() * 2;
+        v.set(carVel * 0.6 + dir.x * out, 0.2 + Math.random() * 0.6 + dir.y * out, (Math.random() - 0.5) * 1.2 + dir.z * out);
         this.spawn(exhaust, v, 2.2 + Math.random() * 2.5, 0.35 + density * 0.3, 1.4 + density * 2.2, 0.06 * Math.random(), 0.05 + 0.5 * density);
       } else {
         const w = rearWheels[Math.floor(Math.random() * rearWheels.length)]!;
@@ -196,10 +200,11 @@ export class Smoke {
   }
 
   /** One-off cloud: a shift puff or the launch hit before the turbo spools. */
-  burst(at: THREE.Vector3, count: number, density: number, carVel: number) {
+  burst(at: THREE.Vector3, count: number, density: number, carVel: number, dir: THREE.Vector3 = BACK) {
     const v = this.tmp;
     for (let k = 0; k < count; k++) {
-      v.set(carVel * 0.5 - 1 - Math.random() * 2, 0.3 + Math.random() * 0.7, (Math.random() - 0.5) * 1.4);
+      const out = 1 + Math.random() * 2;
+      v.set(carVel * 0.5 + dir.x * out, 0.3 + Math.random() * 0.7 + dir.y * out, (Math.random() - 0.5) * 1.4 + dir.z * out);
       this.spawn(at, v, 1.8 + Math.random() * 1.5, 0.4, 1.8 + density * 1.5, 0.05, 0.12 + 0.4 * density);
     }
   }

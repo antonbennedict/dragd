@@ -1,0 +1,10 @@
+{
+  "_note": "Phase 3 placeholder economy so parts can be bought and repaired. Phase 4 balances it against the career (first meaningful upgrade within 3 races).",
+  "startCash": 20000,
+  "win": 15000,
+  "loss": 3000,
+  "testAndTune": 0,
+  "perfectShift": 800,
+  "personalBest": 5000,
+  "redLight": 0
+}
