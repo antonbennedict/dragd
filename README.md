@@ -12,7 +12,7 @@ Diesel SUV drag racing for iPhone (Home Screen web app). Three.js + TypeScript +
 | `npm run phone` | Build and serve over **HTTPS** on your Wi-Fi for iPhone testing |
 | `npm run shots` | Play one race in mobile WebKit and save screenshots (needs `npx vite preview` running) |
 | `node tools/shots/garage.mjs` | Walk through the garage in mobile WebKit and save screenshots |
-| `node tools/shots/fitment.mjs` | Close-ups of intercooler, cage, side exit and hood stack on the model |
+| `node tools/shots/fitment.mjs` | Close-ups of every visible part on the model (intercooler, cage, exits, hood, tyres, calipers, tips, cargo) |
 | `npm run report` | Dev reports: power, ET and stress for Stage 1–3 and maxed builds (`CAR=<id>`), every career rival's dial-in, and the cheapest build that beats each boss |
 | `node tools/shots/career.mjs` | Career, quick race, car lot, garage locks and daily challenge with a mid-career save |
 

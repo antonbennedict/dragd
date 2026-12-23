@@ -438,8 +438,11 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
     const scrollL = body && body.getAttribute('data-tab') === tab ? body.scrollTop : 0;
     const scrollR = right.getAttribute('data-tab') === tab ? right.scrollTop : 0;
     // Header and tabs stay put; only the tab's content scrolls.
-    const nb = h('div.gbody', { 'data-tab': tab }, ...L.filter((x): x is HTMLElement => !!x));
-    left.replaceChildren(header(), tabs(), nb);
+    const items = L.filter((x): x is HTMLElement => !!x);
+    // Group chips stay pinned above the scrolling list.
+    const pinned = items[0]?.classList.contains('chips') ? [items.shift()!] : [];
+    const nb = h('div.gbody', { 'data-tab': tab }, ...items);
+    left.replaceChildren(header(), tabs(), ...pinned, nb);
     right.replaceChildren(...R.filter((x): x is HTMLElement => !!x));
     right.setAttribute('data-tab', tab);
     nb.scrollTop = scrollL;

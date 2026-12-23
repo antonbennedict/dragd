@@ -140,8 +140,15 @@ The sim outputs the values that drive the signature features: **AFR → exhaust 
 - [x] Tests: crew order, each boss beatable with the parts unlocked by then, King boss in the 9s while easy maps are not, economy, daily challenge
 - [ ] Your iPhone run through the first crews
 
-### Phase 5: Roster and polish
-Remaining 10 cars (data + model only), sunset strip and other tracks, download-on-unlock caching with a progress bar, performance pass, balance.
+### Phase 5: Roster and polish (in progress)
+- [x] Realistic strip: concrete launch pad, wet burnout box, staging beams, rubber laydown, jersey barriers with fictional sponsor boards, catch fence, distance boards, finish gantry, tower, roofed grandstand, pits, tree line, night sky; merged meshes (≈75 draw calls on Low)
+- [x] Garage is a real tuning shop (bench, pegboard, parts shelving with turbos and boxed parts, tool chest, tyre rack, 1KD on a stand, intercooler, nitrous bottles, drums, compressor, roll-up door, tube lights reflected in the paint)
+- [x] Car in motion: rim motion blur with capped visible spin (no strobing), reflections that slide as the car runs, exhaust smoke from the model's real pipe, 200k model for the player car on Medium/High
+- [x] More parts show on the car: carbon hood, nitrous bottles and water/meth tank in the cargo area, wider rear tyres with sidewall lettering (radials, slicks), forged wheel finish, red calipers, 3"/4" exhaust tips; garage tags parts that are VISIBLE
+- [x] UI pass: line icon set, home screen with tiles and an Up next race card, settings sheet, first-race tutorial, loading overlay, shift light, pedal icons, timeslip count-up, Garage shortcut after a race, screen transitions, reduced motion respected
+- [ ] Remaining 10 car models (waiting on your downloads; Montero Sport 3rd gen first)
+- [ ] Sunset strip variant, download-on-unlock caching with progress bar (only matters once more models exist)
+- [ ] iPhone performance pass on a real device, balance from your play-through
 
 ---
 
