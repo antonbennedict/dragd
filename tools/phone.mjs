@@ -4,9 +4,10 @@
 // First time only, on the iPhone: install and trust the certificate this script makes (it prints the steps).
 // After the Home Screen app has opened once with this running, it keeps working without the PC.
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
+import { writePrecache } from './precache.mjs';
 
 const ips = Object.values(networkInterfaces()).flat()
   .filter((n) => n && n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.'))
@@ -38,18 +39,7 @@ if (!existsSync(crt) || !existsSync(key) || have !== want) {
 // ---- build, then add the certificate (public part only) and the precache list ----
 execSync('npx vite build', { stdio: 'inherit' });
 copyFileSync(crt, 'dist/drag-diesel.crt');
-const files = [];
-const walk = (d) => {
-  for (const f of readdirSync(d)) {
-    const p = join(d, f);
-    if (statSync(p).isDirectory()) walk(p);
-    else files.push(relative('dist', p).replaceAll('\\', '/'));
-  }
-};
-walk('dist');
-const list = files.filter((f) => !f.endsWith('.crt') && f !== 'precache.json' && f !== 'sw.js');
-// The version changes with every build, so the phone picks up a new build the next time it is online.
-writeFileSync('dist/precache.json', JSON.stringify({ version: Date.now().toString(36), files: ['./', ...list] }));
+writePrecache();
 
 const port = 5443;
 console.log(`

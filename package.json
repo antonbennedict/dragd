@@ -12,7 +12,8 @@
     "calibrate": "vitest run tests/calibration.test.ts --reporter=verbose",
     "check:sim-imports": "node tools/check-sim-imports.mjs",
     "phone": "node tools/phone.mjs",
-    "shots": "node tools/shots/run.mjs"
+    "shots": "node tools/shots/run.mjs",
+    "deploy": "node tools/deploy.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.1.0",

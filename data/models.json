@@ -4,6 +4,9 @@
     "fortuner_1kd": {
       "source": "assets-raw/fortuner_1kd/source/fortuner.glb",
       "credit": "2013 Toyota Fortuner by Tyler_Dave (Sketchfab, CC Attribution)",
+      "creditUrl": "https://sketchfab.com/3d-models/none-36ce3020b059457fa0b20fd45e0db8ae",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
       "flip": true,
       "raceTris": 110000,
       "garageTris": 200000,

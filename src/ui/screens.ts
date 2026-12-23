@@ -2,6 +2,7 @@ import type { CarSpec } from '../sim/types';
 import type { Timeslip } from '../sim/timing';
 import type { Quality, SaveData, ShiftMode } from '../game/save';
 import { fmt, h, ICON } from './dom';
+import modelsJson from '../../data/models.json';
 
 export function bootScreen(onTap: () => void): { el: HTMLElement; setProgress(p: number, label: string): void; ready(): void } {
   const bar = h('i');
@@ -102,6 +103,18 @@ export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandler
   return el;
 }
 
+/** 3D model credits (required by their licences): title, author, source, licence, and that we changed it. */
+function credits(): HTMLElement {
+  const cars = Object.values((modelsJson as { cars: Record<string, { credit?: string; creditUrl?: string; license?: string; licenseUrl?: string }> }).cars)
+    .filter((c) => c.credit);
+  const link = (href: string | undefined, text: string) => href ? h('a.credit-link', { href, target: '_blank', rel: 'noopener' }, text) : h('span', {}, text);
+  return h('div.credits', {},
+    h('div.label', {}, 'Credits'),
+    ...cars.map((c) => h('div.hint', {}, link(c.creditUrl, c.credit!), c.license ? ' · ' : '', c.license ? link(c.licenseUrl, c.license) : null,
+      '. Reduced and re-materialed for this game.')),
+    h('div.hint', {}, 'Drag Diesel is a fan project. Car makes are trademarks of their owners; every person, crew, shop and sponsor in the game is fictional.'));
+}
+
 /** Settings sheet: a modal over the menu (Escape or the close button dismiss it). */
 function openSettings(save: SaveData, handlers: MenuHandlers) {
   const s = save.settings;
@@ -129,6 +142,7 @@ function openSettings(save: SaveData, handlers: MenuHandlers) {
       h('button', { onclick: () => fileInput.click() }, 'Import'))),
     fileInput,
     save.runs > 0 && Date.now() - save.lastExportAt > 7 * 864e5 ? h('div.warnlist', {}, 'It has been a week since your last save export.') : null,
+    credits(),
   );
   const scrim = h('div.scrim', { onclick: (e: Event) => { if (e.target === scrim) close(); } }, sheet);
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
