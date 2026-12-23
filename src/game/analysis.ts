@@ -1,3 +1,4 @@
+import { runDyno } from '../sim/dyno';
 import type { Lane } from '../sim/race';
 
 /**
@@ -38,8 +39,16 @@ export function explainResult(you: Lane, rival: Lane | null, won: boolean): stri
   if (bad.length) out.push(`${bad.length} shift${bad.length > 1 ? 's were' : ' was'} off the power band (${bad.map((s) => `${s.grade} at ${s.rpm} rpm`).join(', ')}). Best shift point is shown as the green mark on the tach.`);
   const driverErrors = out.length > (worst[1] > 0.005 && !won ? 2 : 1);
   if (!won && !driverErrors && worst[0] !== 'reaction') {
-    const pw = (l: Lane) => (l.vehicle.engine.spec.powerKw * 1000) / l.vehicle.mass;
-    out.push(`You drove it clean. Their car makes more power for its weight (${pw(rival).toFixed(0)} vs ${pw(you).toFixed(0)} W/kg), so it pulls harder from 60 ft on. That gap needs parts, not driving.`);
+    // Peak wheel power as built (with nitrous if fitted), per kilogram: the honest measure of the cars.
+    const kw = (l: Lane) => runDyno(l.vehicle.car, l.vehicle.tune, l.vehicle.tune.nitrousKw > 0).peakWheelKw;
+    const pw = (l: Lane) => (kw(l) * 1000) / l.vehicle.mass;
+    if (pw(rival) > pw(you) * 1.02) {
+      out.push(`You drove it clean. Their car makes ${Math.round(kw(rival) * 1.341)} whp against your ${Math.round(kw(you) * 1.341)} (${pw(rival).toFixed(0)} vs ${pw(you).toFixed(0)} W/kg), so it pulls harder from 60 ft on. That gap needs parts: check the Dyno and Parts in the garage.`);
+    } else if (worst[0].startsWith('launch')) {
+      out.push(`You drove it clean and your car has the power, but they leave harder. Grip is the gap: drag radials or slicks, traction bars, and a hotter burnout.`);
+    } else {
+      out.push(`You drove it clean with the same power for the weight. Their gearing and shift timing suit the strip better: try a stall converter, gear ratios or the final drive.`);
+    }
   }
   return out;
 }

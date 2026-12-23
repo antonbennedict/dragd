@@ -10,6 +10,7 @@ import { kwToHp, runDyno, type DynoResult } from '../sim/dyno';
 import { runPass } from '../sim/runner';
 import { evaluateStress, type ComponentId, type StressItem } from '../sim/stress';
 import type { CarSpec } from '../sim/types';
+import type { TierDef } from '../sim/career';
 import type { CarSave, SaveManager } from './save';
 
 export interface BuildStats {
@@ -42,6 +43,10 @@ export class GarageController {
     private readonly cam: GarageCamera,
     private readonly audio: GameAudio,
     private readonly saved: () => void,
+    /** Career tier: highest part level and ECU stage on sale, and whether pro maps are. */
+    readonly tier: TierDef = { maxPartLevel: 99, maxStage: 99, pro: true },
+    /** What unlocks the next tier, shown on locked items. */
+    readonly lockText = '',
   ) {
     this.revRpm = car.engine.idleRpm;
     this.audio.setEngines([car.engine.cylinders], false);
@@ -106,6 +111,15 @@ export class GarageController {
     return level === 0 || (this.cs.owned[cat] ?? []).includes(level);
   }
 
+  /** Part levels above the career tier are not on sale yet (ones already owned stay usable). */
+  locked(level: number): boolean {
+    return level > this.tier.maxPartLevel;
+  }
+
+  stageLocked(stage: number): boolean {
+    return stage > this.tier.maxStage && stage > this.cs.ecuStage;
+  }
+
   withPart(cat: string, level: number): CarBuild {
     const b = this.clone();
     b.parts[cat] = level;
@@ -124,6 +138,7 @@ export class GarageController {
     if (!c || !L) return 'Unknown part';
     const miss = this.missing(cat, level);
     if (miss.length) return `Needs ${miss.join(', ')} first.`;
+    if (!this.owns(cat, level) && this.locked(level)) return `Not on sale yet. ${this.lockText}`;
     if (!this.owns(cat, level)) {
       if (!this.save.spend(L.price)) return `Not enough cash: ${this.money(L.price)} needed.`;
       (this.cs.owned[cat] ??= []).push(level);
@@ -149,6 +164,7 @@ export class GarageController {
     if (!st) return 'Unknown stage';
     const miss = missingRequirements(this.cs.build, st.requires);
     if (miss.length) return `Needs ${miss.join(', ')} first.`;
+    if (this.stageLocked(stage)) return `Not on sale yet. ${this.lockText}`;
     if (stage > this.cs.ecuStage) {
       // Buying a stage includes the ones below it.
       const cost = PARTS.ecu.stages.slice(this.cs.ecuStage + 1, stage + 1).reduce((a, s) => a + s.price, 0);
@@ -170,6 +186,7 @@ export class GarageController {
 
   unlockPro(): string | null {
     if (this.cs.pro) return null;
+    if (!this.tier.pro) return `Pro maps are not on sale yet. ${this.lockText}`;
     if (!this.save.spend(PARTS.ecu.proPrice)) return `Not enough cash: ${this.money(PARTS.ecu.proPrice)} needed.`;
     this.cs.pro = true;
     this.commit();

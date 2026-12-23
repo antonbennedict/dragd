@@ -127,8 +127,18 @@ The sim outputs the values that drive the signature features: **AFR → exhaust 
 - [x] Tests: reference 1KD build made of real parts (375 whp, 12.70 s, nothing over its limits), easy maps never past the warning line on all 12 cars, maxed builds 10–11 s, wear → break → slower
 - [ ] Your iPhone test of the garage
 
-### Phase 4: Career
-5 crews × (4 racers + boss) with real builds and skill stats, Taglish lines, economy (first meaningful upgrade within 3 races), "why you lost" breakdown, Quick Race, Test and Tune, daily challenge.
+### Phase 4: Career: BUILT
+- [x] `data/career.json`: 5 crews (Street, Provincial, Shop Wars, Pro Diesel, King of Diesel) × 4 racers + boss, all fictional, Taglish lines, paint and race numbers
+- [x] Rival builds are real parts + ECU maps compiled like yours; AI only has skill (reaction, shift accuracy, brake boost, burnout, pedal, red-light chance); no rubber banding
+- [x] Dial-ins: Street 20.3 → 16.9 s, Provincial 16.1 → 14.0, Shop Wars 14.1 → 11.9, Pro 11.3 → 10.3, King 10.3 → boss 9.79 s
+- [x] Boss wins unlock part tiers, ECU stages, pro maps and cars; car lot to buy and switch cars (12 cars; only the Fortuner has a model)
+- [x] Economy: payouts per crew, rematches 40%, bosses double, clean loss 15%, perfect shifts, personal bests; first upgrade (Stage 1, −1 s) affordable before race 1
+- [x] "Why you lost" compares real tuned power, launch and driving; the rival's full build is shown after the race
+- [x] Quick Race (any racer you have reached, no prize), Test and Tune, daily challenge (same for everyone that day, scaled to your car, paid once)
+- [x] Save v3 (owned cars, career progress, daily), migrates v1/v2
+- [x] Slick grip raised to prepped-strip levels (μ 1.8) so 9-second runs are possible at the very top; drag radials unchanged (reference test still 12.70 s)
+- [x] Tests: crew order, each boss beatable with the parts unlocked by then, King boss in the 9s while easy maps are not, economy, daily challenge
+- [ ] Your iPhone run through the first crews
 
 ### Phase 5: Roster and polish
 Remaining 10 cars (data + model only), sunset strip and other tracks, download-on-unlock caching with a progress bar, performance pass, balance.

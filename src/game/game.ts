@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import rivalsJson from '../../data/rivals.json';
 import modelsJson from '../../data/models.json';
 import type { PaintSpec } from '../render/materials';
 import { GameAudio } from '../audio/audio';
@@ -8,8 +7,13 @@ import { buildBlockout, loadCarModel, type CarVisual } from '../render/car-rig';
 import { CameraDirector, GarageCamera, SceneRenderer } from '../render/scene';
 import { defaultLivery, type Livery } from '../render/livery';
 import economyJson from '../../data/economy.json';
-import { applyWear, compileBuild, PARTS } from '../sim/build';
-import { runDyno } from '../sim/dyno';
+import { applyWear, compileBuild, PARTS, type CarBuild } from '../sim/build';
+import { kwToHp, runDyno } from '../sim/dyno';
+import {
+  bossOpen, CAREER, carUnlocked, crewOpen, dailyChallenge, dailyMet, findRacer, racePrize, racerBuild, tier, type RacerDef,
+} from '../sim/career';
+import { runPass } from '../sim/runner';
+import { careerScreen, carsScreen } from '../ui/career';
 import { evaluateStress } from '../sim/stress';
 import { GarageController } from './garage';
 import { garageScreen } from '../ui/garage';
@@ -17,44 +21,36 @@ import { Smoke } from '../render/smoke';
 import { setSharp } from '../render/post';
 import { buildTrack, LANE_Z, type Track } from '../render/track';
 import { loadCars, PHYSICS, tireRadiusM } from '../sim/data';
-import type { DriverSkill } from '../sim/driver';
 import { Race, type LaneSetup } from '../sim/race';
 import { DT } from '../sim/runner';
 import { tireParams } from '../sim/tire';
-import { stockTune } from '../sim/tune';
 import type { CarSpec, Tune } from '../sim/types';
 import { explainResult } from './analysis';
 import { SaveManager, type Quality } from './save';
 import { h } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { Controls } from '../ui/input';
-import { menuScreen, slipScreen, type RivalInfo } from '../ui/screens';
+import { menuScreen, slipScreen } from '../ui/screens';
 
-interface RivalDef extends RivalInfo {
-  tune: Partial<Tune>;
-  skill: DriverSkill;
-  lineWin: string;
-  lineLose: string;
-}
-
-const RIVALS = rivalsJson.rivals as unknown as RivalDef[];
+/** What the current run is for. */
+type RaceMode = { kind: 'career' | 'quick'; racer: string } | { kind: 'test' } | { kind: 'daily' };
 const MODELS = modelsJson.cars as unknown as Record<string, { paint?: PaintSpec; supports?: string[] }>;
 const DEFAULT_PAINT: PaintSpec = { color: '#a9adb2', finish: 'metallic' };
 const paintFor = (id: string): PaintSpec => MODELS[id]?.paint ?? DEFAULT_PAINT;
 const SMOKE_MAX: Record<Quality, number> = { low: 350, medium: 700, high: 1200 };
 
-function describeBuild(car: CarSpec, t: Partial<Tune>): string[] {
-  const out: string[] = [];
-  if (t.fuelScale && t.fuelScale > 1) out.push(`remap +${Math.round((t.fuelScale - 1) * 100)}% fuel`);
-  if (t.boostTargetBar) out.push(`${t.boostTargetBar.toFixed(2)} bar boost`);
-  if (t.smokeLimiterAfr && t.smokeLimiterAfr < PHYSICS.engine.stockSmokeAfr) out.push('smoke limiter relaxed');
-  if (t.intercoolerEff && t.intercoolerEff > 0.7) out.push('front-mount intercooler');
-  if (t.exhaustFlow && t.exhaustFlow > 1) out.push('free-flow exhaust');
-  if (t.turbo) out.push('upgraded turbo');
-  if (t.nitrousKw) out.push(`${t.nitrousKw} kW nitrous`);
-  void car;
+/** A rival's build in words, biggest items first: the map, then every part that is not stock. */
+function describeBuild(b: CarBuild, whp: number): string[] {
+  const m = b.maps[b.activeMap]!;
+  const out = [`${whp.toFixed(0)} whp`, m.mode === 'pro' ? 'custom pro map' : m.stage ? `${PARTS.ecu.stages[m.stage]!.name} map` : 'stock map'];
+  for (const cat of PARTS.categories) {
+    const lvl = b.parts[cat.id] ?? 0;
+    if (lvl > 0) out.push(cat.levels[lvl]!.name);
+  }
   return out;
 }
+
+const today = () => new Date().toISOString().slice(0, 10);
 
 /** Owns screens, the race loop, rendering and audio. */
 export class Game {
@@ -70,12 +66,14 @@ export class Game {
   private visuals: CarVisual[] = [];
   race: Race | null = null;
   private hud: Hud | null = null;
-  private rival: RivalDef | null = null;
+  private rival: RacerDef | null = null;
+  private mode: RaceMode = { kind: 'test' };
+  private notes: string[] = [];
   private acc = 0;
   private last = 0;
   private prevX: number[] = [];
   private wheelAngle: number[][] = [];
-  private screen: 'menu' | 'race' | 'slip' | 'garage' = 'menu';
+  private screen: 'menu' | 'race' | 'slip' | 'garage' | 'career' | 'cars' = 'menu';
   private garageCam!: GarageCamera;
   private garageView: ReturnType<typeof garageScreen> | null = null;
   private wear: { name: string; after: number }[] = [];
@@ -172,10 +170,10 @@ export class Game {
   }
 
   private menuLoad = 0;
-  private async showMenuCar() {
+  private async showMenuCar(previewId?: string) {
     // Only the latest request wins if the player taps around while a model loads.
     const token = ++this.menuLoad;
-    const next = await this.playerVisual(this.car(this.save.data.settings.carId));
+    const next = await this.playerVisual(this.car(previewId ?? this.save.data.settings.carId));
     if (token !== this.menuLoad) {
       next.dispose();
       return;
@@ -196,12 +194,27 @@ export class Game {
     this.clearRace();
     void this.showMenuCar();
     this.director.set('menu');
-    const rivals: RivalInfo[] = RIVALS;
-    this.ui.replaceChildren(menuScreen(this.cars, this.realModels, rivals, this.save.data, {
-      onRace: (id) => void this.startRace(id),
+    const car = this.car(this.save.data.settings.carId);
+    const st = this.playerStats(car.id);
+    const daily = this.daily();
+    this.ui.replaceChildren(menuScreen(this.save.data, {
+      car, real: this.realModels.has(car.id), whp: st.whp, et: st.et,
+      daily: { text: daily.text, reward: economyJson.daily, done: this.save.data.dailyDone === daily.date },
+      next: this.nextStep(),
+    }, {
+      onCareer: () => this.showCareer(false),
+      onQuick: () => this.showCareer(true),
+      onTest: () => void this.startRace({ kind: 'test' }),
+      onDaily: () => void this.startRace({ kind: 'daily' }),
       onGarage: () => void this.showGarage(),
-      onCar: () => { void this.save.save(); void this.showMenuCar(); },
+      onCars: () => this.showCars(),
       onSettings: (patch) => {
+        if (patch.freeParts !== undefined) {
+          Object.assign(this.save.data.settings, patch);
+          void this.save.save();
+          this.showMenu();
+          return;
+        }
         Object.assign(this.save.data.settings, patch);
         if (patch.quality) this.renderer.setQuality(patch.quality);
         this.updateDev();
@@ -211,6 +224,93 @@ export class Game {
       onImport: (f) => void this.importSave(f),
     }));
     this.updateDev();
+  }
+
+  /** Stats of the player's car as built: peak wheel power and a clean-run estimate. Cached per build. */
+  private statCache = new Map<string, { whp: number; et: number | null; sixty: number | null; trap: number | null }>();
+  private playerStats(carId: string) {
+    const car = this.car(carId);
+    const b = this.carSave(carId).build;
+    const key = carId + JSON.stringify([b.parts, b.maps[b.activeMap], b.health]);
+    let st = this.statCache.get(key);
+    if (!st) {
+      const t = compileBuild(car, b).tune;
+      const slip = runPass(car, t, { warmTires: true, brakeBoostS: 1.5, nitrous: t.nitrousKw > 0 }).slip;
+      st = { whp: kwToHp(runDyno(car, t).peakWheelKw), et: slip.quarterS, sixty: slip.sixtyFtS, trap: slip.quarterKmh };
+      this.statCache.set(key, st);
+    }
+    return st;
+  }
+
+  private rivalEt = new Map<string, number | null>();
+  private dialIn(r: RacerDef): number | null {
+    if (!this.rivalEt.has(r.id)) {
+      const car = this.car(r.car);
+      const t = compileBuild(car, racerBuild(r)).tune;
+      this.rivalEt.set(r.id, runPass(car, t, { warmTires: true, brakeBoostS: 1.5, nitrous: t.nitrousKw > 0 }).slip.quarterS);
+    }
+    return this.rivalEt.get(r.id)!;
+  }
+
+  /** Today's challenge, scaled to the car you drive. */
+  private daily() {
+    const car = this.car(this.save.data.settings.carId);
+    const st = this.playerStats(car.id);
+    return dailyChallenge(today(), { sixtyS: st.sixty ?? 2.5, quarterS: st.et ?? 18, trapKmh: st.trap ?? 120, gears: car.gearbox.ratios.length });
+  }
+
+  /** One line under the Career button: who is next. */
+  private nextStep(): string {
+    const p = this.save.data.career;
+    for (const [i, crew] of CAREER.crews.entries()) {
+      if (!crewOpen(p, i) || p.bosses.includes(crew.id)) continue;
+      const r = crew.racers.find((x) => !(p.wins[x.id] ?? 0));
+      if (r) return `Next: ${r.name}, ${crew.name} crew.`;
+      return `Boss: ${crew.boss.name}. Win to unlock ${crew.boss.unlockText?.replace(/\.$/, '').toLowerCase() ?? 'more'}.`;
+    }
+    return 'You are the King of Diesel. Defend the title in Quick Race.';
+  }
+
+  private money(n: number) {
+    return `${PARTS.currency}${Math.round(n).toLocaleString('en-US')}`;
+  }
+
+  showCareer(quick: boolean) {
+    this.screen = 'career';
+    const p = this.save.data.career;
+    this.ui.replaceChildren(careerScreen({
+      progress: p, quick, cars: this.cars, money: (n) => this.money(n),
+      prize: (crew, r, boss) => racePrize(economyJson, crew, boss, true, p.wins[r.id] ?? 0),
+      dialIn: (r) => this.dialIn(r),
+      yourEt: this.playerStats(this.save.data.settings.carId).et,
+      onRace: (id) => void this.startRace({ kind: quick ? 'quick' : 'career', racer: id }),
+      onBack: () => this.showMenu(),
+    }));
+  }
+
+  showCars() {
+    this.screen = 'cars';
+    const d = this.save.data;
+    this.ui.replaceChildren(carsScreen({
+      cars: this.cars, owned: d.owned, progress: d.career, current: d.settings.carId, realModels: this.realModels,
+      cash: d.cash, free: d.settings.freeParts, money: (n) => this.money(n),
+      onPreview: (id) => void this.showMenuCar(id),
+      onBuy: (id) => {
+        const def = CAREER.cars[id];
+        if (!def || !carUnlocked(d.career, id)) return 'Locked.';
+        if (d.owned.includes(id)) return null;
+        if (!this.save.spend(def.price)) return `Not enough cash: ${this.money(def.price)} needed.`;
+        d.owned.push(id);
+        void this.save.save();
+        return null;
+      },
+      onDrive: (id) => {
+        d.settings.carId = id;
+        void this.save.save();
+        this.showMenu();
+      },
+      onBack: () => this.showMenu(),
+    }));
   }
 
   /** Garage: studio stage, orbit camera, the car on the turntable. */
@@ -228,7 +328,10 @@ export class Game {
     // Car centred on the turntable.
     vis.update(vis.frontTyreX, 0, 0, 0, 0, 0);
     vis.setGarage(true);
-    const ctrl = new GarageController(car, this.save, vis, this.garageCam, this.audio, () => void this.save.save());
+    const p = this.save.data.career;
+    const nextBoss = CAREER.crews.find((c) => !p.bosses.includes(c.id))?.boss;
+    const ctrl = new GarageController(car, this.save, vis, this.garageCam, this.audio, () => void this.save.save(),
+      tier(p), nextBoss ? `Beat ${nextBoss.name} to unlock.` : '');
     this.garageView = garageScreen(ctrl, () => this.showMenu());
     this.ui.replaceChildren(this.garageView.el);
     this.updateDev();
@@ -280,7 +383,14 @@ export class Game {
     this.track?.tree.set({ prestage: [false, false], stage: [false, false], ambers: 0, green: [false, false], red: [false, false] });
   }
 
-  async startRace(rivalId: string | null) {
+  async startRace(mode: RaceMode) {
+    this.mode = mode;
+    const found = mode.kind === 'career' || mode.kind === 'quick' ? findRacer(mode.racer) : null;
+    if (found && mode.kind === 'career') {
+      // Guard against stale screens: the crew must be open and, for a boss, the racers beaten.
+      const p = this.save.data.career;
+      if (!crewOpen(p, found.index) || (found.boss && !bossOpen(p, found.crew))) return;
+    }
     this.clearRace();
     if (this.menuVisual) {
       this.renderer.scene.remove(this.menuVisual.root);
@@ -294,15 +404,28 @@ export class Game {
     const playerTune: Tune = compiled.tune;
     this.playerSound = compiled.sound;
     const lanes: LaneSetup[] = [{ car: playerCar, tune: playerTune, name: 'You' }];
-    this.rival = rivalId ? RIVALS.find((r) => r.id === rivalId) ?? null : null;
+    this.rival = found?.racer ?? null;
+    let rivalVisuals = new Set<string>();
     if (this.rival) {
       const rc = this.car(this.rival.car);
-      lanes.push({ car: rc, tune: { ...stockTune(rc), ...this.rival.tune }, ai: this.rival.skill, name: this.rival.name });
+      const rb = compileBuild(rc, racerBuild(this.rival));
+      rivalVisuals = rb.visuals;
+      lanes.push({ car: rc, tune: rb.tune, ai: this.rival.skill, name: this.rival.name });
     }
     this.race = new Race(lanes, (Date.now() & 0xffff) + 1);
     this.eventCursor = 0;
     this.slipShownAt = null;
-    this.visuals = await Promise.all(lanes.map((l, i) => (i === 0 ? this.playerVisual(l.car) : this.visualFor(l.car, defaultLivery(paintFor(l.car.id)), 0x6f6f78))));
+    const rivalLivery = (r: RacerDef): Livery => ({
+      ...defaultLivery(paintFor(r.car)), paint: { color: r.paint, finish: 'metallic' }, number: r.number, sponsors: true,
+      numberColor: r.paint === '#121316' ? '#e9eaec' : '#121316',
+    });
+    this.visuals = await Promise.all(lanes.map(async (l, i) => {
+      if (i === 0) return this.playerVisual(l.car);
+      const lv = rivalLivery(this.rival!);
+      const v = await this.visualFor(l.car, lv, this.realModels.has(l.car.id) ? undefined : 0x6f6f78);
+      if (!v.isPlaceholder) v.applyLivery(lv, rivalVisuals);
+      return v;
+    }));
     for (const v of this.visuals) {
       setSharp(v.root);
       this.renderer.scene.add(v.root);
@@ -323,6 +446,7 @@ export class Game {
       tireRangeC: tp.tempRangeC,
       manual: s.shiftMode === 'manual',
       solo: !this.rival,
+      goal: mode.kind === 'daily' ? `Daily: ${this.daily().text}` : undefined,
       onQuit: () => this.showMenu(),
       onStage: () => this.race?.endBurnout(),
     }, this.controls);
@@ -395,20 +519,22 @@ export class Game {
     }
     this.screen = 'slip';
     this.ui.replaceChildren(slipScreen({
-      title: rivalLane ? (won ? 'You win' : 'You lose') : 'Test and Tune',
+      title: rivalLane ? (won ? 'You win' : 'You lose') : this.mode.kind === 'daily' ? 'Daily challenge' : 'Test and Tune',
       won,
       you: { name: 'You', car: you.setup.car.name, slip: you.timer.slip },
       rival: rivalLane && this.rival ? {
         name: this.rival.name, car: rivalLane.setup.car.name, slip: rivalLane.timer.slip,
-        build: describeBuild(rivalLane.setup.car, this.rival.tune), quote: won ? this.rival.lineLose : this.rival.lineWin,
+        build: describeBuild(racerBuild(this.rival), kwToHp(runDyno(rivalLane.setup.car, rivalLane.setup.tune).peakWheelKw)),
+        quote: won ? this.rival.lines.lose : this.rival.lines.win,
       } : null,
       best,
       newBest,
       why: explainResult(you, rivalLane, !!won),
       payout: this.payout,
       wear: this.wear,
+      notes: this.notes,
       money: (n) => `${PARTS.currency}${Math.round(n).toLocaleString('en-US')}`,
-      onAgain: () => void this.startRace(this.rival?.id ?? null),
+      onAgain: () => void this.startRace(this.mode),
       onMenu: () => this.showMenu(),
     }));
   }
@@ -423,11 +549,41 @@ export class Game {
     const E = economyJson;
     this.payout = [];
     this.wear = [];
+    this.notes = [];
     if (!you.timer.started) return;
-    if (won === true) this.payout.push({ label: 'Win', amount: E.win });
-    else if (won === false && !you.timer.slip.redLight) this.payout.push({ label: 'Race', amount: E.loss });
+    const slip = you.timer.slip;
     const perfect = you.vehicle.state.shiftLog.filter((sh) => sh.grade === 'perfect').length;
-    if (perfect) this.payout.push({ label: `${perfect} perfect shift${perfect > 1 ? 's' : ''}`, amount: perfect * E.perfectShift });
+    const mode = this.mode;
+    if (mode.kind === 'career' && this.rival) {
+      const f = findRacer(this.rival.id)!;
+      const p = this.save.data.career;
+      const prev = p.wins[this.rival.id] ?? 0;
+      if (won || !slip.redLight) {
+        this.payout.push({ label: won ? (prev ? 'Rematch win' : 'Win') : 'Race', amount: racePrize(E, f.crew, f.boss, !!won, prev) });
+      }
+      if (perfect) this.payout.push({ label: `${perfect} perfect shift${perfect > 1 ? 's' : ''}`, amount: perfect * E.perfectShift });
+      if (won) {
+        p.wins[this.rival.id] = prev + 1;
+        if (!prev && !f.boss && bossOpen(p, f.crew)) this.notes.push(`${f.crew.boss.name} will race you now.`);
+        if (f.boss && !p.bosses.includes(f.crew.id)) {
+          p.bosses.push(f.crew.id);
+          this.notes.push(`${f.crew.name} crew beaten. ${f.racer.unlockText ?? ''}`);
+          const next = CAREER.crews[f.index + 1];
+          if (next) this.notes.push(`The ${next.name} crew is open.`);
+        }
+      }
+    }
+    if (mode.kind === 'daily') {
+      const c = this.daily();
+      const met = dailyMet(c, {
+        redLight: slip.redLight, reactionS: slip.reactionS, sixtyS: slip.sixtyFtS, quarterS: slip.quarterS, trapKmh: slip.quarterKmh,
+        perfect, shifts: you.vehicle.state.shiftLog.length,
+      });
+      if (met && this.save.data.dailyDone !== c.date) {
+        this.save.data.dailyDone = c.date;
+        this.payout.push({ label: 'Daily challenge', amount: E.daily });
+      } else if (!met) this.notes.push(`Daily challenge not met: ${c.text}`);
+    }
     if (newBest) this.payout.push({ label: 'Personal best', amount: E.personalBest });
     for (const p of this.payout) this.save.earn(p.amount);
     const car = you.setup.car;
@@ -443,7 +599,7 @@ export class Game {
     this.last = now;
     if (this.paused) return;
     const race = this.race;
-    if (race && this.screen !== 'menu') {
+    if (race && (this.screen === 'race' || this.screen === 'slip')) {
       this.acc += dt;
       let steps = 0;
       while (this.acc >= DT && steps < 24) {

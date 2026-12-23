@@ -13,7 +13,8 @@ Diesel SUV drag racing for iPhone (Home Screen web app). Three.js + TypeScript +
 | `npm run shots` | Play one race in mobile WebKit and save screenshots (needs `npx vite preview` running) |
 | `node tools/shots/garage.mjs` | Walk through the garage in mobile WebKit and save screenshots |
 | `node tools/shots/fitment.mjs` | Close-ups of intercooler, cage, side exit and hood stack on the model |
-| `npm run report` | Print power, ET and component stress for stock, Stage 1–3, the reference build and a maxed build (`CAR=<id>` for another car) |
+| `npm run report` | Dev reports: power, ET and stress for Stage 1–3 and maxed builds (`CAR=<id>`), every career rival's dial-in, and the cheapest build that beats each boss |
+| `node tools/shots/career.mjs` | Career, quick race, car lot, garage locks and daily challenge with a mid-career save |
 
 Keyboard (desktop): **W/↑** gas, **S/↓** brake (line-lock in the burnout), **E/Space/→** shift up, **Q/←** shift down, **N** nitrous.
 
@@ -28,6 +29,16 @@ Keyboard (desktop): **W/↑** gas, **S/↓** brake (line-lock in the burnout), *
 HTTPS matters: on a plain `http://` LAN address Safari turns off the AudioWorklet, so the engine would be silent.
 
 Not testable yet without real hosting: Add to Home Screen + offline play. The service worker needs a trusted certificate. That comes with the Cloudflare setup when you say deploy.
+
+## Career (Phase 4)
+
+Menu → **Career**. Five crews; beat the four racers in a crew to call out its boss. A boss win opens the next crew, puts new cars on sale (**Change car** on the menu) and unlocks higher part levels, ECU stages and pro maps. Each racer card shows how fast they run clean and how fast your car runs, so you know when to go back to the garage. First wins pay in full; rematches pay less.
+
+- **Quick race**: anyone from the crews you have reached. No prize money; parts still wear.
+- **Test and Tune**: solo runs with a timeslip.
+- **Daily challenge**: one goal a day, scaled to the car you drive, paid once.
+
+Rivals, payouts and unlocks live in `data/career.json` and `data/economy.json`.
 
 ## Garage (Phase 3)
 

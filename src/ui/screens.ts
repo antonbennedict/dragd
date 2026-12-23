@@ -26,47 +26,32 @@ export function bootScreen(onTap: () => void): { el: HTMLElement; setProgress(p:
   };
 }
 
-export interface RivalInfo {
-  id: string;
-  name: string;
-  crew: string;
-  car: string;
-  lineBefore: string;
-}
-
 export interface MenuHandlers {
-  onRace(rivalId: string | null): void;
+  onCareer(): void;
+  onQuick(): void;
+  onTest(): void;
+  onDaily(): void;
   onGarage(): void;
+  onCars(): void;
   onSettings(patch: Partial<SaveData['settings']>): void;
   onExport(): void;
   onImport(file: File): void;
-  onCar(carId: string): void;
 }
 
-export function menuScreen(cars: CarSpec[], realModels: Set<string>, rivals: RivalInfo[], save: SaveData, handlers: MenuHandlers): HTMLElement {
-  const s = save.settings;
-  let rival: string | null = rivals[0]?.id ?? null;
-  const carList = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
-  const specBox = h('dl.spec');
-  const renderCars = () => {
-    carList.replaceChildren(...cars.map((c) => h('button.card', {
-      'aria-pressed': String(c.id === s.carId),
-      onclick: () => { s.carId = c.id; handlers.onCar(c.id); renderCars(); },
-    },
-    h('span.t', {}, c.name, h('span.tag' + (realModels.has(c.id) ? '.real' : ''), {}, realModels.has(c.id) ? 'MODEL' : 'PLACEHOLDER')),
-    h('span.s', {}, `${c.engine.code} · ${Math.round(c.engine.powerKw * 1.341)} hp · ${c.engine.torqueNm} Nm`))));
-    const car = cars.find((c) => c.id === s.carId) ?? cars[0]!;
-    const best = save.best[car.id];
-    specBox.replaceChildren(
-      h('dt', {}, 'Engine'), h('dd', {}, `${(car.engine.displacementCc / 1000).toFixed(1)} L ${car.engine.layout}`),
-      h('dt', {}, 'Gearbox'), h('dd', {}, `${car.gearbox.ratios.length}-speed ${car.gearbox.type}`),
-      h('dt', {}, 'Drive'), h('dd', {}, car.drivetrain.replace('_', ' ')),
-      h('dt', {}, 'Weight'), h('dd', {}, `${car.massKg} kg`),
-      h('dt', {}, 'Best 1/4'), h('dd', {}, best?.quarterS ? `${fmt(best.quarterS)} s` : '-'),
-    );
-  };
-  renderCars();
+export interface MenuInfo {
+  car: CarSpec;
+  real: boolean;
+  whp: number;
+  et: number | null;
+  daily: { text: string; reward: number; done: boolean };
+  /** Next thing to do in the career, in one line. */
+  next: string;
+}
 
+/** Main menu: your car and the modes on the left, settings on the right, the car in the middle. */
+export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandlers): HTMLElement {
+  const s = save.settings;
+  const best = save.best[info.car.id];
   const seg = <T extends string>(values: T[], current: T, onPick: (v: T) => void, labels?: string[]) => {
     const wrap = h(values.length === 2 ? 'div.seg.two' : 'div.seg');
     const draw = (cur: T) => wrap.replaceChildren(...values.map((v, i) => h('button', {
@@ -75,38 +60,39 @@ export function menuScreen(cars: CarSpec[], realModels: Set<string>, rivals: Riv
     draw(current);
     return wrap;
   };
-
-  const rivalList = h('div', { style: 'display:flex;flex-direction:column;gap:8px' });
-  const drawRivals = () => rivalList.replaceChildren(...rivals.map((r) => h('button.card', {
-    'aria-pressed': String(r.id === rival), onclick: () => { rival = r.id; drawRivals(); },
-  }, h('span.t', {}, r.name), h('span.s', {}, `${r.crew} crew · ${cars.find((c) => c.id === r.car)?.name ?? r.car}`))));
-  drawRivals();
-
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' }) as HTMLInputElement;
   fileInput.addEventListener('change', () => fileInput.files?.[0] && handlers.onImport(fileInput.files[0]));
 
   return h('div.menu', {},
     h('div.side.carbon', {},
       h('div.brand', { html: 'DRAG <span>DIESEL</span>' }),
-      h('div.cash.num', {}, s.freeParts ? 'Free parts (testing)' : `${money(save.cash)}`),
-      h('div.label', {}, 'Car'), carList, specBox),
+      h('div.cash.num', {}, s.freeParts ? 'Free parts (testing)' : money(save.cash)),
+      h('button.card.carcard', { onclick: () => handlers.onCars(), 'aria-label': `Your car: ${info.car.name}. Change car` },
+        h('span.t', {}, info.car.name, h(`span.tag${info.real ? '.real' : ''}`, {}, info.real ? 'MODEL' : 'PLACEHOLDER')),
+        h('span.s', {}, `${info.whp.toFixed(0)} whp · est. ${info.et?.toFixed(2) ?? '-'} s · best ${best?.quarterS ? best.quarterS.toFixed(3) : '-'}`),
+        h('span.s.link', {}, 'Change car')),
+      h('div.modes', {},
+        h('button.btn.primary', { onclick: () => handlers.onCareer() }, 'Career'),
+        h('div.hint', {}, info.next),
+        h('div.seg', {},
+          h('button', { onclick: () => handlers.onGarage() }, 'Garage'),
+          h('button', { onclick: () => handlers.onQuick() }, 'Quick race'),
+          h('button', { onclick: () => handlers.onTest() }, 'Test and Tune')),
+        h('button.card.daily', { onclick: () => handlers.onDaily(), disabled: info.daily.done },
+          h('span.t', {}, 'Daily challenge', info.daily.done ? h('span.tag.real', {}, 'DONE') : h('span.tag.hot', {}, money(info.daily.reward))),
+          h('span.s', {}, info.daily.done ? 'Done for today. A new one comes tomorrow.' : info.daily.text)))),
     h('div', {}),
     h('div.side.carbon', {},
-      h('div.label', {}, 'Opponent'), rivalList,
       h('div.label', {}, 'Shifting'), seg<ShiftMode>(['manual', 'auto'], s.shiftMode, (v) => handlers.onSettings({ shiftMode: v })),
       h('div.label', {}, 'Quality'), seg<Quality>(['low', 'medium', 'high'], s.quality, (v) => handlers.onSettings({ quality: v })),
       h('div.label', {}, 'Parts'), seg(['normal', 'free'], s.freeParts ? 'free' : 'normal', (v) => handlers.onSettings({ freeParts: v === 'free' }), ['Cost cash', 'Free (testing)']),
       h('div.label', {}, 'Dev overlay'), seg(['off', 'on'], s.devOverlay ? 'on' : 'off', (v) => handlers.onSettings({ devOverlay: v === 'on' })),
-      h('div.actions', {},
-        h('button.btn.primary', { onclick: () => handlers.onRace(rival) }, 'Race'),
-        h('button.btn', { onclick: () => handlers.onGarage() }, 'Garage'),
-        h('button.btn', { onclick: () => handlers.onRace(null) }, 'Test and Tune'),
-        h('div.seg.two', {},
-          h('button', { onclick: () => handlers.onExport() }, 'Export save'),
-          h('button', { onclick: () => fileInput.click() }, 'Import save')),
-        fileInput,
-        save.runs > 0 && Date.now() - save.lastExportAt > 7 * 864e5 ? h('div.hint', {}, 'It has been a week since your last save export. Export it now and keep the file somewhere safe.') : null,
-      )),
+      h('div.label', {}, 'Save file'),
+      h('div.seg.two', {},
+        h('button', { onclick: () => handlers.onExport() }, 'Export'),
+        h('button', { onclick: () => fileInput.click() }, 'Import')),
+      fileInput,
+      save.runs > 0 && Date.now() - save.lastExportAt > 7 * 864e5 ? h('div.hint', {}, 'It has been a week since your last save export. Export it now and keep the file somewhere safe.') : null),
   );
 }
 
@@ -122,6 +108,8 @@ export interface SlipView {
   why: string[];
   payout: { label: string; amount: number }[];
   wear: { name: string; after: number }[];
+  /** Unlocks, daily challenge result: one line each. */
+  notes: string[];
   money(n: number): string;
   onAgain(): void;
   onMenu(): void;
@@ -165,6 +153,7 @@ export function slipScreen(v: SlipView): HTMLElement {
       h('div.row', {},
         h('div.payout', {},
           v.payout.length ? h('div', {}, h('b', {}, `+${v.money(v.payout.reduce((a, p) => a + p.amount, 0))}`), ' ', v.payout.map((p) => `${p.label} ${v.money(p.amount)}`).join(' · ')) : null,
+          ...v.notes.map((n) => h('div.better', {}, n)),
           ...v.wear.map((w) => h('div.worse', {}, w.after <= 0 ? `${w.name} broke. Repair it in the garage (Service).` : `${w.name} wore to ${Math.round(w.after * 100)}% health: it is running past its limit.`))),
         h('button.btn', { onclick: v.onMenu }, 'Menu'),
         h('button.btn.primary', { onclick: v.onAgain }, v.rival ? 'Rematch' : 'Run again')),

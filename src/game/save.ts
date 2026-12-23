@@ -1,5 +1,6 @@
 import economyJson from '../../data/economy.json';
 import { stockBuild, type CarBuild } from '../sim/build';
+import { CAREER, emptyProgress, type CareerProgress } from '../sim/career';
 import type { Timeslip } from '../sim/timing';
 import type { KeyValueStore } from '../platform/types';
 import { defaultLivery, type Livery } from '../render/livery';
@@ -21,41 +22,55 @@ export interface CarSave {
 }
 
 export interface SaveData {
-  version: 2;
+  version: 3;
   settings: { shiftMode: ShiftMode; quality: Quality; devOverlay: boolean; carId: string; webgpu: boolean; freeParts: boolean };
   best: Record<string, Timeslip>;
   runs: number;
   lastExportAt: number;
   cash: number;
   cars: Record<string, CarSave>;
+  /** Cars the player owns (bought or the starter). */
+  owned: string[];
+  career: CareerProgress;
+  /** Daily challenge paid out on this date (YYYY-MM-DD). */
+  dailyDone: string | null;
 }
 
 const KEY = 'save';
 
 export function defaultSave(): SaveData {
   return {
-    version: 2,
-    settings: { shiftMode: 'manual', quality: 'medium', devOverlay: false, carId: 'fortuner_1kd', webgpu: false, freeParts: false },
+    version: 3,
+    settings: { shiftMode: 'manual', quality: 'medium', devOverlay: false, carId: CAREER.starterCar, webgpu: false, freeParts: false },
     best: {},
     runs: 0,
     lastExportAt: Date.now(),
     cash: economyJson.startCash,
     cars: {},
+    owned: [CAREER.starterCar],
+    career: emptyProgress(),
+    dailyDone: null,
   };
 }
 
-/** Older saves keep their settings and best times; v1 had no cash or builds. */
+/** Older saves keep their settings, best times and builds; v1 had no cash, v2 no career. */
 function migrate(d: Record<string, unknown>): SaveData | null {
   const base = defaultSave();
-  if (d.version === 1 || d.version === 2) {
+  if (d.version === 1 || d.version === 2 || d.version === 3) {
     const s = d as unknown as Partial<SaveData>;
+    const settings = { ...base.settings, ...(s.settings ?? {}) };
+    // Before the career, every car was free to drive: keep the one in use and any already built.
+    const owned = s.owned ?? [...new Set([CAREER.starterCar, settings.carId, ...Object.keys(s.cars ?? {})])];
     return {
       ...base,
       ...s,
-      version: 2,
-      settings: { ...base.settings, ...(s.settings ?? {}) },
+      version: 3,
+      settings,
       cash: typeof s.cash === 'number' ? s.cash : base.cash,
       cars: s.cars ?? {},
+      owned,
+      career: { ...emptyProgress(), ...(s.career ?? {}) },
+      dailyDone: s.dailyDone ?? null,
     };
   }
   return null;

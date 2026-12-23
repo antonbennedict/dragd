@@ -169,7 +169,9 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
     const next = pickLevel === fitted ? now : g.stats(g.withPart(cat, pickLevel));
     const owned = g.owns(cat, pickLevel);
     const miss = g.missing(cat, pickLevel);
+    const locked = !owned && g.locked(pickLevel);
     const action = pickLevel === fitted ? null
+      : locked ? h('button.btn', { disabled: true }, 'Not on sale yet')
       : miss.length ? h('button.btn', { disabled: true }, 'Needs other parts')
         : h('button.btn.primary', { onclick: () => { say(g.fitPart(cat, pickLevel)); render(); } },
           owned ? (pickLevel === 0 ? 'Refit stock' : 'Fit') : `Buy ${g.money(L.price)} and fit`);
@@ -179,9 +181,10 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
         'aria-pressed': String(i === pickLevel), onclick: () => { pickLevel = i; render(); },
       },
       h('span.t', {}, lv.name),
-      h('span.s', {}, i === fitted ? h('span.tag.real', {}, 'FITTED') : i === 0 ? 'Stock' : g.owns(cat, i) ? 'Owned' : g.money(lv.price))))),
+      h('span.s', {}, i === fitted ? h('span.tag.real', {}, 'FITTED') : i === 0 ? 'Stock' : g.owns(cat, i) ? 'Owned' : g.locked(i) ? 'Locked' : g.money(lv.price))))),
       L.desc ? h('div.hint', {}, L.desc) : null,
       miss.length ? h('div.warnlist', {}, `Needs ${miss.join(', ')}.`) : null,
+      locked ? h('div.warnlist', {}, `Not on sale yet. ${g.lockText}`) : null,
       h('div.actions', {}, action),
       pickLevel !== fitted ? compare(now, next) : h('div.hint', {}, 'Pick another level to see what it changes before you buy.'),
     ];
@@ -220,7 +223,7 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
           onclick: () => { say(g.setStage(mapIdx, i)); render(); },
         },
         h('span.t', {}, s.name, i === m.stage ? h('span.tag.real', {}, 'ON MAP') : null),
-        h('span.s', {}, `${owned ? (i === 0 ? 'Factory' : 'Owned') : g.money(s.price)} · ${miss.length ? `Needs ${miss.join(', ')}` : s.desc}`));
+        h('span.s', {}, `${owned ? (i === 0 ? 'Factory' : 'Owned') : g.stageLocked(i) ? 'Locked' : g.money(s.price)} · ${g.stageLocked(i) ? g.lockText : miss.length ? `Needs ${miss.join(', ')}` : s.desc}`));
       })));
     } else {
       body.push(h('div.label', {}, 'Pro map'));
@@ -377,7 +380,7 @@ export function garageScreen(g: GarageController, onBack: () => void): { el: HTM
         const hp = g.health(id);
         const s = st.stress.find((x) => x.id === id)!;
         return h('button.card', { 'aria-pressed': String(id === comp), onclick: () => { comp = id; render(); } },
-          h('span.t', {}, PARTS.damage.components[id].name, hp <= 0 ? h('span.tag.bad', {}, 'BROKEN') : s.level === 'danger' ? h('span.tag.bad', {}, 'OVER') : s.level === 'warn' ? h('span.tag.warn', {}, 'CLOSE') : null),
+          h('span.t', {}, PARTS.damage.components[id].name, hp <= 0 ? h('span.tag.bad', {}, 'BROKEN') : s.level === 'danger' ? h('span.tag.bad', {}, 'OVER') : s.level === 'warn' ? h('span.tag.hot', {}, 'CLOSE') : null),
           h('span.hbar', {}, h('i', { style: `width:${(hp * 100).toFixed(0)}%` })),
           h('span.s', {}, `${Math.round(hp * 100)}% health`));
       })),

@@ -16,6 +16,8 @@ export interface HudOptions {
   tireRangeC: number;
   manual: boolean;
   solo: boolean;
+  /** Daily challenge (or other) goal shown for the whole run. */
+  goal?: string;
   onQuit(): void;
   onStage(): void;
 }
@@ -112,6 +114,7 @@ export class Hud {
 
     const quit = h('button.ctl.quit', { 'aria-label': 'Quit race', html: ICON.back, onclick: () => opts.onQuit() });
     this.el = h('div.hud', {},
+      opts.goal ? h('div.goal', { role: 'note' }, opts.goal) : null,
       quit,
       h('div.hud-top', {}, tree, this.prompt),
       this.warn,

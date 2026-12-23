@@ -23,7 +23,19 @@ await page.locator('.boot').click();
 await page.waitForSelector('.menu');
 await page.waitForTimeout(1500);
 await shot('02-menu');
-await page.getByRole('button', { name: process.env.SOLO ? 'Test and Tune' : 'Race', exact: true }).click();
+await page.getByRole('button', { name: /Change car/ }).click();
+await page.waitForTimeout(1200);
+await shot('02b-cars');
+await page.getByRole('button', { name: 'Back to menu' }).click();
+await page.waitForSelector('.menu');
+if (process.env.SOLO) {
+  await page.getByRole('button', { name: 'Test and Tune', exact: true }).click();
+} else {
+  await page.getByRole('button', { name: 'Career', exact: true }).click();
+  await page.waitForTimeout(500);
+  await shot('02c-career');
+  await page.getByRole('button', { name: /^Race / }).click();
+}
 await page.waitForSelector('.hud');
 await page.waitForTimeout(500);
 // Burnout: brake + gas (line lock).
@@ -69,6 +81,7 @@ await page.keyboard.up('KeyW');
 await page.waitForSelector('.slip', { timeout: 20000 });
 await page.waitForTimeout(400);
 await shot('09-timeslip');
+console.log('career', JSON.stringify(await page.evaluate(() => ({ career: window.__dd.save.data.career, cash: window.__dd.save.data.cash }))));
 const slip = await page.evaluate(() => window.__dd.race?.lanes.map((l) => ({ name: l.setup.name, ...l.timer.slip, shifts: l.vehicle.state.shiftLog.map((s) => s.grade + '@' + s.rpm) })));
 console.log(JSON.stringify(slip, null, 1));
 // Portrait check.
