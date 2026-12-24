@@ -1,10 +1,11 @@
 // Close-up checks of the add-on visuals (intercooler, cage, side exit, hood stack) on a car model.
-// Usage: node tools/shots/fitment.mjs [baseUrl] [outDir]   (needs `npx vite preview` running)
+// Usage: node tools/shots/fitment.mjs [baseUrl] [outDir] [carId]   (needs `npx vite preview` running)
 import { webkit } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const base = process.argv[2] ?? 'http://localhost:4173/?debug';
 const out = process.argv[3] ?? 'shots/fitment';
+const carId = process.argv[4] ?? null;
 mkdirSync(out, { recursive: true });
 const browser = await webkit.launch();
 const ctx = await browser.newContext({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -14,7 +15,15 @@ await page.goto(base);
 await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.visibility === 'visible', null, { timeout: 30000 });
 await page.locator('.boot').click();
 await page.waitForSelector('.home2');
-await page.evaluate(() => { window.__dd.save.data.settings.freeParts = true; });
+await page.evaluate((car) => {
+  const g = window.__dd;
+  g.save.data.settings.freeParts = true;
+  if (car) {
+    if (!g.save.data.owned.includes(car)) g.save.data.owned.push(car);
+    g.save.data.settings.carId = car;
+    g.carSave(car);
+  }
+}, carId);
 await page.locator('.mitem', { hasText: 'My garage' }).first().click();
 await page.waitForSelector('.garage2', { timeout: 20000 });
 await page.waitForTimeout(1500);

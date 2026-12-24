@@ -452,6 +452,8 @@ export class Game {
       if (!crewOpen(p, found.index) || (found.boss && !bossOpen(p, found.crew))) { this.hideLoading(); return; }
     }
     this.clearRace();
+    // Cancel a home-screen car still loading: finishing after this point it would land in the player's lane.
+    this.menuLoad++;
     if (this.menuVisual) {
       this.renderer.scene.remove(this.menuVisual.root);
       this.menuVisual.dispose();

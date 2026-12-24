@@ -98,6 +98,102 @@
           "HoodScoop"
         ]
       }
+    },
+    "montero_4d56": {
+      "source": "assets-raw/montero_4d56/gen2/montero_lod0.glb",
+      "credit": "Mitsubishi Montero Sport 2nd gen (2012 GLS V 4x2) model, built for Drag Diesel in Blender",
+      "flip": true,
+      "raceTris": 110000,
+      "garageTris": 200000,
+      "materials": {
+        "GM_BodyPaint": "paint",
+        "GM_Glass": "glass",
+        "GM_HeadlightLens": "light",
+        "GM_TailLens": "light_red",
+        "GM_SignalLight": "light_amber",
+        "GM_WheelAlloy": "rim",
+        "GM_Tire_TIR": "rubber",
+        "GM_Exhaust": "exhaust",
+        "GM_Plate": "plate",
+        "GM_Chrome": "chrome",
+        "GM_Chrome_LGT": "chrome",
+        "GM_Chrome_CHS": "chrome",
+        "GM_Chrome_INT": "chrome",
+        "GM_Chrome_WHL": "chrome",
+        "GM_BlackPlastic": "plastic",
+        "GM_BlackPlastic_LGT": "plastic",
+        "GM_GrillePlastic": "plastic",
+        "GM_SignalLens": "light_amber",
+        "GM_ReverseLens": "light",
+        "GM_SatinAlloy": "chrome",
+        "GM_SatinAlloy_LGT": "chrome",
+        "GM_RailGrey": "plastic"
+      },
+      "paint": {
+        "color": "#3d4045",
+        "finish": "metallic"
+      },
+      "supports": [
+        "paint",
+        "twoTone",
+        "wrap",
+        "sponsors",
+        "number",
+        "rimColor",
+        "tint",
+        "lightColor",
+        "ride",
+        "camber",
+        "exhaustSide",
+        "exhaustStack",
+        "fmic",
+        "cage",
+        "carbonHood",
+        "n2o",
+        "wmTank",
+        "radials",
+        "slicks",
+        "forged",
+        "tips",
+        "calipers",
+        "strip"
+      ],
+      "pipeline": "import_structured",
+      "structured": {
+        "delete": [
+          "Axle_R",
+          "Suspension_F",
+          "CAM_",
+          "FX_TireSmoke",
+          "BrakeBackplate_",
+          "BrakeCaliper_"
+        ],
+        "exhaustFx": "FX_ExhaustSmoke",
+        "dropEmpties": [
+          "MONTERO_ROOT",
+          "BODY_PIVOT"
+        ],
+        "turnZ": 90,
+        "wheels": {
+          "Wheel_FL": "wheel_fl",
+          "Wheel_FR": "wheel_fr",
+          "Wheel_RL": "wheel_rl",
+          "Wheel_RR": "wheel_rr"
+        },
+        "rename": {
+          "Headlights": "lights_f",
+          "Taillights": "lights_r"
+        },
+        "garageTexture": 2048,
+        "raceTexture": 1024,
+        "keepSeparate": [
+          "SideSteps",
+          "RoofRails",
+          "Exhaust",
+          "Spoiler",
+          "HoodScoop"
+        ]
+      }
     }
   }
 }
