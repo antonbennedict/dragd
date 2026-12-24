@@ -74,6 +74,18 @@ export class SceneRenderer {
   }
 
   private shopSpot: THREE.SpotLight | null = null;
+  private carLight: THREE.SpotLight | null = null;
+  /** Race only: a soft spot from just above the camera onto the player's car (a TV camera light). */
+  aimCarLight(from: THREE.Vector3, at: THREE.Vector3) {
+    if (!this.carLight) {
+      const l = new THREE.SpotLight(0xfff4e6, 38, 22, 0.3, 0.75, 1.3);
+      l.layers.enableAll();
+      this.trackLights.add(l, l.target);
+      this.carLight = l;
+    }
+    this.carLight.position.set(from.x, from.y + 1.6, from.z + 0.4);
+    this.carLight.target.position.copy(at);
+  }
   private shopMirror: Reflector | null = null;
   /** Shadows from Medium up, the floor mirror on High only. */
   private applyShopQuality() {
@@ -360,6 +372,19 @@ export class CameraDirector {
     if (mode !== this.mode) {
       this.mode = mode;
       this.modeT = 0;
+      if (mode !== 'chase' && this.camera.zoom !== 1) {
+        this.camera.zoom = 1;
+        this.camera.updateProjectionMatrix();
+      }
+    }
+  }
+
+  /** Ease the camera zoom (below 1 widens the view) without touching the FOV the renderer sets. */
+  private zoomTo(z: number, dt: number) {
+    const next = this.camera.zoom + (z - this.camera.zoom) * (1 - Math.exp(-dt * 2));
+    if (Math.abs(next - this.camera.zoom) > 1e-4) {
+      this.camera.zoom = next;
+      this.camera.updateProjectionMatrix();
     }
   }
 
@@ -401,8 +426,11 @@ export class CameraDirector {
         const lead = rivalX !== null ? Math.max(-2, Math.min(4, (rivalX - target.x) * 0.3)) : 0;
         // Upright screens are narrow: sit more directly behind the car so it stays centred.
         const side = this.camera.aspect < 1 ? 0.45 : 1;
-        const rel = new THREE.Vector3((-7.4 - 2.4 * k) * Math.min(1, portraitish + 0.08), 2.4 + 0.3 * k, 2.9 * side);
-        const aim = new THREE.Vector3(4 + 6 * k + lead, -0.25, (-0.9 - (rivalX !== null ? 0.6 : 0)) * side);
+        // Low, close three-quarter rear: the car fills more of the frame and the HUD bar stays over the sky.
+        const rel = new THREE.Vector3((-6.3 - 1.8 * k) * Math.min(1, portraitish + 0.08), 1.75 + 0.2 * k, 2.5 * side);
+        const aim = new THREE.Vector3(4.5 + 5 * k + lead, 0.35, (-0.7 - (rivalX !== null ? 0.5 : 0)) * side);
+        // Speed shows as a gentle widening of the view (no blur).
+        this.zoomTo(1 / (1 + 0.14 * k), dt);
         if (this.modeT <= dt) {
           this.rel.copy(this.pos).sub(new THREE.Vector3(target.x, 0, target.z));
           this.aimRel.copy(this.look).sub(new THREE.Vector3(target.x, 0, target.z));

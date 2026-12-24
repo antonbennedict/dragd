@@ -88,7 +88,6 @@ export class Game {
   private menuVisual: CarVisual | null = null;
   private tips: THREE.Vector3[] = [];
   private playerSound: ReturnType<typeof compileBuild>['sound'] | undefined;
-  private lastCamX = 0;
 
   constructor(store: KeyValueStore, lifecycle: Lifecycle, audio: GameAudio) {
     this.save = new SaveManager(store);
@@ -771,18 +770,19 @@ export class Game {
     this.audio.update(audioParams);
     // Camera: launch close-up for the first 1.3 s after green, then the chase cam.
     if (this.director.mode === 'launch' && this.director.elapsed > 1.3) this.director.set('chase');
-    const px = race.player.vehicle.state.x - (this.visuals[0]?.frontTyreX ?? 2.7);
-    const rx = race.lanes[1] ? race.lanes[1].vehicle.state.x - (this.visuals[1]?.frontTyreX ?? 2.7) : null;
+    // The camera follows the SAME interpolated position the car is drawn at. Following the raw sim value
+    // (120 Hz, 1-3 steps per frame) made the car jitter on screen against the camera.
+    const lerpX = (i: number) => this.prevX[i]! + (race.lanes[i]!.vehicle.state.x - this.prevX[i]!) * alpha;
+    const px = lerpX(0) - (this.visuals[0]?.frontTyreX ?? 2.7);
+    const rx = race.lanes[1] ? lerpX(1) - (this.visuals[1]?.frontTyreX ?? 2.7) : null;
     this.director.update(dt, { x: px, z: LANE_Z.player, v: player.v }, rx);
     // Floodlight reflections slide over the paint as the car runs down the strip.
     this.renderer.scene.environmentRotation.y = -px * 0.012;
-    // Background motion blur: radial streaks from the far end of the strip, scaled by how fast the camera travels.
-    const cam = this.renderer.camera;
-    const travel = Math.abs(cam.position.x - this.lastCamX) / Math.max(1e-3, dt);
-    this.lastCamX = cam.position.x;
-    const vp = new THREE.Vector3(cam.position.x + 300, 0.8, LANE_Z.player - 1).project(cam);
-    this.renderer.blurCenter.set(Math.min(1, Math.max(0, vp.x * 0.5 + 0.5)), Math.min(1, Math.max(0, vp.y * 0.5 + 0.5)));
-    this.renderer.blurPx = this.director.mode === 'chase' ? Math.min(28, Math.max(0, travel - 6) * 0.55) : 0;
+    // No background motion blur: the picture stays sharp at speed (it also halved the background's
+    // resolution). Speed reads from the camera's slight field-of-view kick instead.
+    this.renderer.blurPx = 0;
+    // A camera-side spotlight follows the car so its paint, lights and wheels stand out on the night strip.
+    this.renderer.aimCarLight(this.renderer.camera.position, new THREE.Vector3(px + 2.2, 0.8, LANE_Z.player));
   }
 
   /** Put the car in the middle of the free area (.stage) of the current screen, not of the whole screen. */
