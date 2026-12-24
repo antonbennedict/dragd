@@ -40,6 +40,8 @@ export interface MenuHandlers {
   onExport(): void;
   onImport(file: File): void;
   onTutorial(): void;
+  /** The player picked their own engine recording (kept on this device only). */
+  onRecording(file: File): void;
 }
 
 export interface MenuInfo {
@@ -50,6 +52,7 @@ export interface MenuInfo {
   sixty: number | null;
   trap: number | null;
   daily: { text: string; reward: number; done: boolean };
+  recording: { name: string | null; error: string | null };
   /** The next career race, or null when the career is complete. */
   next: { racerId: string; name: string; crew: string; car: string; quote: string; their: number | null; prize: number; boss: boolean } | null;
 }
@@ -74,7 +77,7 @@ export function menuScreen(save: SaveData, info: MenuInfo, handlers: MenuHandler
   const crew = CAREER.crews.find((c) => !p.bosses.includes(c.id)) ?? null;
   const beaten = crew ? [...crew.racers, crew.boss].filter((r) => (p.wins[r.id] ?? 0) > 0).length : 5;
   const top = h('header.hbar.homebar', {},
-    h('button.icon-btn', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers) }),
+    h('button.icon-btn', { 'aria-label': 'Settings', html: ICON.gear, onclick: () => openSettings(save, handlers, info) }),
     h('div.wordmark', {}, h('div.wm1', { html: 'DRAG <span>DIESEL</span>' }), h('div.wm2', {}, 'Night strip drag racing')),
     h('div.hspacer'),
     h('button.navpill', { onclick: () => handlers.onCareer(), 'aria-label': crew ? `Career: ${crew.name} crew, ${beaten} of 5 beaten` : 'Career complete' },
@@ -118,7 +121,7 @@ function credits(): HTMLElement {
 }
 
 /** Settings sheet: a modal over the menu (Escape or the close button dismiss it). */
-function openSettings(save: SaveData, handlers: MenuHandlers) {
+function openSettings(save: SaveData, handlers: MenuHandlers, info: MenuInfo) {
   const s = save.settings;
   const seg = <T extends string>(values: T[], current: T, onPick: (v: T) => void, labels?: string[]) => {
     const wrap = h(values.length === 2 ? 'div.seg.two' : 'div.seg', { role: 'radiogroup' });
@@ -129,12 +132,23 @@ function openSettings(save: SaveData, handlers: MenuHandlers) {
     return wrap;
   };
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' }) as HTMLInputElement;
+  const recInput = h('input', { type: 'file', accept: 'audio/*,video/*,.mp4,.m4a,.mp3,.wav,.mov', style: 'display:none' }) as HTMLInputElement;
+  recInput.addEventListener('change', () => { if (recInput.files?.[0]) { close(); handlers.onRecording(recInput.files[0]); } });
   fileInput.addEventListener('change', () => { if (fileInput.files?.[0]) { close(); handlers.onImport(fileInput.files[0]); } });
   const row = (label: string, hint: string, control: HTMLElement) => h('div.srow2', {}, h('div', {}, h('div.slabel', {}, label), h('div.hint', {}, hint)), control);
   const closeBtn = h('button.icon-btn', { 'aria-label': 'Close settings', html: ICON.close, onclick: () => close() });
   const sheet = h('div.sheet.carbon', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' },
     h('div.sheethead', {}, h('h2', {}, 'Settings'), closeBtn),
-    row('Engine sound', 'Drag turbo: loud rising turbo whistle, boost rush and an open pipe, louder in races. Stock: factory voice.', seg(['drag', 'stock'], s.engineSound, (v) => handlers.onSettings({ engineSound: v as EngineSound }), ['Drag turbo', 'Stock'])),
+    row('Engine sound', 'Drag turbo: loud rising turbo whistle, boost rush, open pipe. Stock: factory voice. Your recording: a clip of a real car you load from this phone, played in races pitched to your revs.',
+      seg(['drag', 'stock', 'recording'], s.engineSound, (v) => {
+        if (v === 'recording' && !info.recording.name) recInput.click();
+        else handlers.onSettings({ engineSound: v as EngineSound });
+      }, ['Drag turbo', 'Stock', 'Recording'])),
+    row('Your recording', info.recording.error ?? (info.recording.name
+      ? `Loaded: ${info.recording.name}. It stays on this phone only and is never uploaded.`
+      : 'A video or audio file of a car revving and launching (staging, boost build, launch). It stays on this phone only.'),
+      h('button.btn', { onclick: () => recInput.click() }, info.recording.name ? 'Replace file' : 'Load file')),
+    recInput,
     row('Shifting', 'Manual: you shift on the green mark. Auto: the gearbox does it.', seg<ShiftMode>(['manual', 'auto'], s.shiftMode, (v) => handlers.onSettings({ shiftMode: v }))),
     row('Graphics', 'Lower it if the frame rate drops. It also lowers itself after 3 slow seconds.', seg<Quality>(['low', 'medium', 'high'], s.quality, (v) => handlers.onSettings({ quality: v }))),
     row('Parts', 'Free is for testing builds: nothing costs cash.', seg(['normal', 'free'], s.freeParts ? 'free' : 'normal', (v) => handlers.onSettings({ freeParts: v === 'free' }), ['Cost cash', 'Free'])),

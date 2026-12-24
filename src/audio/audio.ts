@@ -1,4 +1,5 @@
 import type { AudioSessionControl } from '../platform/types';
+import { analyseRecording, RecordingLayer, type RecordingVoiceData } from './recording';
 
 export interface EngineVoiceParams {
   rpm: number;
@@ -52,7 +53,11 @@ class EngineVoice {
   private readonly intake: ReturnType<typeof noiseLayer>;
   private readonly rush: ReturnType<typeof noiseLayer>;
 
-  constructor(private readonly ctx: AudioContext, dest: AudioNode, cylinders: number, noise: AudioBuffer) {
+  /** The player's own recording, when that engine sound is chosen (voice 0 only). */
+  readonly rec: RecordingLayer | null;
+
+  constructor(private readonly ctx: AudioContext, dest: AudioNode, cylinders: number, noise: AudioBuffer, recording: RecordingVoiceData | null = null,
+    recordingRefs = { idle: 800, boost: 2600 }) {
     this.node = new AudioWorkletNode(ctx, 'diesel-engine', { outputChannelCount: [2] });
     this.node.parameters.get('cylinders')!.value = cylinders;
     this.gain = ctx.createGain();
@@ -72,6 +77,7 @@ class EngineVoice {
     this.intake = noiseLayer(ctx, noise, 'bandpass', 650, 1.2, this.panner);
     // Compressor air rush: the hiss that rises with boost in a big-turbo diesel.
     this.rush = noiseLayer(ctx, noise, 'bandpass', 4500, 0.9, this.panner);
+    this.rec = recording ? new RecordingLayer(ctx, this.panner, recording, recordingRefs) : null;
   }
 
   set(p: EngineVoiceParams, flutter: (vol: number, pan: number) => void) {
@@ -93,8 +99,10 @@ class EngineVoice {
     // Induction roar: louder with a big intake, opening up with rpm and load.
     this.intake.filter.frequency.setTargetAtTime(400 + p.rpm * 0.12, t, 0.05);
     this.intake.gain.gain.setTargetAtTime(p.volume * snd.intake * 0.22 * p.load * Math.min(1, p.rpm / 3500), t, 0.05);
-    // A free-flowing exhaust is simply louder.
-    this.gain.gain.setTargetAtTime(p.volume * (1 + 0.35 * snd.pipe), t, 0.05);
+    // A free-flowing exhaust is simply louder. With the player's recording playing, the synth stays
+    // underneath at a third so shifts and the limiter still read through the loops.
+    this.gain.gain.setTargetAtTime(p.volume * (1 + 0.35 * snd.pipe) * (this.rec ? 0.32 : 1), t, 0.05);
+    this.rec?.set(p.rpm, p.load, p.turbo, p.volume);
     this.panner.pan.setTargetAtTime(p.pan, t, 0.05);
     const shaft = p.shaftHz ?? 0;
     this.whine.frequency.setTargetAtTime(Math.max(20, shaft * 31), t, 0.03);
@@ -113,6 +121,7 @@ class EngineVoice {
 
   stop() {
     const t = this.ctx.currentTime;
+    this.rec?.stop();
     this.gain.gain.setTargetAtTime(0, t, 0.1);
     this.whineGain.gain.setTargetAtTime(0, t, 0.1);
     for (const l of [this.squeal, this.wind, this.hiss, this.intake, this.rush]) l.gain.gain.setTargetAtTime(0, t, 0.1);
@@ -176,6 +185,7 @@ export class GameAudio {
       try {
         await this.ctx.audioWorklet.addModule(new URL('audio/engine-worklet.js', document.baseURI).href);
         this.ready = true;
+        await this.decodeRecording();
         if (this.wanted) this.setEngines(this.wanted.cylinders, this.wanted.crowd);
       } catch (e) {
         console.warn('AudioWorklet unavailable', e);
@@ -221,6 +231,40 @@ export class GameAudio {
     return this.ctx?.state === 'running';
   }
 
+  // ---------- the player's own recording ----------
+  /** Play the loaded recording for the player's car (set from Settings > Engine sound). */
+  useRecording = false;
+  /** The player car's idle and launch rpm: where the recording's loops play at their own pitch. */
+  recordingRefs = { idle: 800, boost: 2600 };
+  recording: RecordingVoiceData | null = null;
+  private recordingBytes: ArrayBuffer | null = null;
+  recordingError: string | null = null;
+
+  /** Keep the file's bytes; decode as soon as there is an audio context (it needs the first tap). */
+  setRecordingFile(bytes: ArrayBuffer | null): Promise<void> {
+    this.recordingBytes = bytes;
+    this.recording = null;
+    this.recordingError = null;
+    return this.decodeRecording();
+  }
+
+  private async decodeRecording() {
+    if (!this.ctx || !this.recordingBytes || this.recording) return;
+    try {
+      const buf = await this.ctx.decodeAudioData(this.recordingBytes.slice(0));
+      this.recording = analyseRecording(this.ctx, buf);
+      if (this.wanted) this.setEngines(this.wanted.cylinders, this.wanted.crowd);
+    } catch {
+      this.recordingError = 'This file could not be read as audio. Try an .mp4, .m4a, .mp3 or .wav.';
+    }
+  }
+
+  /** The launch roar from the recording, on the green. */
+  launchHit() {
+    const v = this.voices[0];
+    if (v?.rec) v.rec.hit(0.95);
+  }
+
   /** What the game asked for: applied as soon as the worklet is loaded, even if that is after the call. */
   private wanted: { cylinders: number[]; crowd: boolean } | null = null;
   setEngines(cylinders: number[], crowd = true) {
@@ -228,7 +272,7 @@ export class GameAudio {
     for (const v of this.voices) v.stop();
     this.voices = [];
     if (!this.ctx || !this.master || !this.ready) return;
-    this.voices = cylinders.map((c) => new EngineVoice(this.ctx!, this.master!, c, this.noise!));
+    this.voices = cylinders.map((c, i) => new EngineVoice(this.ctx!, this.master!, c, this.noise!, i === 0 && this.useRecording ? this.recording : null, this.recordingRefs));
     if (crowd) this.startCrowd();
   }
 

@@ -89,7 +89,12 @@ export class Game {
   private tips: THREE.Vector3[] = [];
   private playerSound: ReturnType<typeof compileBuild>['sound'] | undefined;
 
+  private readonly store: KeyValueStore;
+  /** File name of the player's own engine recording, if one is loaded on this device. */
+  private recordingName: string | null = null;
+
   constructor(store: KeyValueStore, lifecycle: Lifecycle, audio: GameAudio) {
+    this.store = store;
     this.save = new SaveManager(store);
     this.audio = audio;
     this.ui = document.getElementById('ui')!;
@@ -111,6 +116,13 @@ export class Game {
   async init(progress: (p: number, label: string) => void) {
     progress(0.1, 'Loading save');
     await this.save.load();
+    // The player's own engine recording lives only in this device's storage.
+    const rec = await this.store.get<{ name: string; bytes: ArrayBuffer }>('engineRecording').catch(() => undefined);
+    if (rec?.bytes) {
+      this.recordingName = rec.name;
+      void this.audio.setRecordingFile(rec.bytes);
+    }
+    this.audio.useRecording = this.save.data.settings.engineSound === 'recording';
     progress(0.25, 'Building the strip');
     const canvas = document.getElementById('scene') as HTMLCanvasElement;
     this.renderer = new SceneRenderer(canvas, this.save.data.settings.quality);
@@ -230,6 +242,7 @@ export class Game {
     this.garageCam.focus('profile');
     void this.enterStudio();
     // The car idles quietly on the turntable.
+    { const e = this.car(this.save.data.settings.carId).engine; this.audio.recordingRefs = { idle: e.idleRpm, boost: Math.round(e.redlineRpm * 0.6) }; }
     this.audio.setEngines([this.car(this.save.data.settings.carId).engine.cylinders], false);
     const car = this.car(this.save.data.settings.carId);
     const st = this.playerStats(car.id);
@@ -237,6 +250,7 @@ export class Game {
     this.ui.replaceChildren(menuScreen(this.save.data, {
       car, real: this.realModels.has(car.id), whp: st.whp, et: st.et, sixty: st.sixty, trap: st.trap,
       daily: { text: daily.text, reward: economyJson.daily, done: this.save.data.dailyDone === daily.date },
+      recording: { name: this.recordingName, error: this.audio.recordingError },
       next: this.nextRace(),
     }, {
       onCareer: () => this.showCareer(false),
@@ -255,12 +269,23 @@ export class Game {
           return;
         }
         Object.assign(this.save.data.settings, patch);
+        if (patch.engineSound) this.audio.useRecording = patch.engineSound === 'recording';
         if (patch.quality) {
           this.save.data.settings.qualityPicked = true;
           this.renderer.setQuality(patch.quality);
         }
         this.updateDev();
         void this.save.save();
+      },
+      onRecording: async (file) => {
+        const bytes = await file.arrayBuffer();
+        await this.store.set('engineRecording', { name: file.name, bytes });
+        this.recordingName = file.name;
+        await this.audio.setRecordingFile(bytes);
+        this.save.data.settings.engineSound = 'recording';
+        this.audio.useRecording = true;
+        void this.save.save();
+        this.showMenu();
       },
       onExport: () => this.exportSave(),
       onImport: (f) => void this.importSave(f),
@@ -493,6 +518,7 @@ export class Game {
     }
     this.prevX = this.race.lanes.map((l) => l.vehicle.state.x);
     this.wheelAngle = this.race.lanes.map(() => [0, 0]);
+    this.audio.recordingRefs = { idle: playerCar.engine.idleRpm, boost: Math.round(playerCar.engine.redlineRpm * 0.6) };
     this.audio.setEngines(lanes.map((l) => l.car.engine.cylinders));
     this.controls.reset();
     this.controls.autoShift = s.shiftMode === 'auto';
@@ -542,6 +568,7 @@ export class Game {
           break;
         case 'green':
           this.audio.beep(1320, 0.25, 0.22);
+          this.audio.launchHit();
           this.audio.crowdSwell(1);
           break;
         case 'redlight':
@@ -754,7 +781,7 @@ export class Game {
         limiter: s.limiter,
         pan: i === 0 ? 0.1 : Math.max(-1, Math.min(1, rel / 25)),
         // The drag voice is the race's headline sound: the player's car sits higher in the mix.
-        volume: i === 0 ? (this.save.data.settings.engineSound === 'drag' ? 0.95 : 0.75) : Math.min(0.6, 3.5 / Math.max(3, dist)),
+        volume: i === 0 ? (this.save.data.settings.engineSound !== 'stock' ? 0.95 : 0.75) : Math.min(0.6, 3.5 / Math.max(3, dist)),
         drag: i === 0 && this.save.data.settings.engineSound === 'drag',
         shaftHz: (s.wheelOmega * lane.vehicle.tune.finalDrive) / (2 * Math.PI),
         squeal: s.tireSmoke,
