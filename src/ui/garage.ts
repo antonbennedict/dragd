@@ -14,7 +14,7 @@ import { h, ICON, ledCash, ledDash, plate } from './dom';
 
 type Tab = 'parts' | 'ecu' | 'dyno' | 'look' | 'service';
 /** Which model capability (data/models.json 'supports') shows each visual part. */
-const VISUAL_SUPPORT: Record<string, string> = { lower30: 'ride', coilovers: 'ride', n2oTwin: 'n2o', tip3: 'tips', tip4: 'tips' };
+const VISUAL_SUPPORT: Record<string, string> = { lower30: 'ride', coilovers: 'ride', n2oTwin: 'n2o', tip3: 'tips', tip4: 'tips', stripSteps: 'strip', stripFull: 'strip' };
 const TABS: { id: Tab; name: string }[] = [
   { id: 'parts', name: 'Parts' },
   { id: 'ecu', name: 'ECU' },

@@ -13,9 +13,9 @@ page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(base);
 await page.waitForFunction(() => document.querySelector('.boot .tap')?.style.visibility === 'visible', null, { timeout: 30000 });
 await page.locator('.boot').click();
-await page.waitForSelector('.menu');
+await page.waitForSelector('.home2');
 await page.evaluate(() => { window.__dd.save.data.settings.freeParts = true; });
-await page.getByRole('button', { name: /^Garage/ }).click();
+await page.locator('.mitem', { hasText: 'My garage' }).first().click();
 await page.waitForSelector('.garage2', { timeout: 20000 });
 await page.waitForTimeout(1500);
 // Fit everything visual and a clear tint straight through the debug hook.
@@ -26,7 +26,7 @@ await page.evaluate(() => {
   cs.livery.tint = 0;
   g.menuVisual.applyLivery(cs.livery, new Set(['fmic', 'cage', 'coilovers', 'carbonHood', 'slicks', 'calipers', 'n2oTwin', 'wmTank', 'tip4', 'forged']));
   // Hide the panels so the whole frame shows the car.
-  document.querySelector('.garage').style.visibility = 'hidden';
+  document.querySelector('.garage2').style.visibility = 'hidden';
   g.renderer.setCenterOffset(0);
 });
 const view = async (name, az, el, dist, t, exit) => {

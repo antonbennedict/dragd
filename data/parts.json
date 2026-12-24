@@ -1090,12 +1090,14 @@
         {
           "name": "Rear seats out",
           "price": 3000,
-          "massKg": -75
+          "massKg": -75,
+          "visual": "stripSteps"
         },
         {
           "name": "Stripped, driver only",
           "price": 6000,
-          "massKg": -110
+          "massKg": -110,
+          "visual": "stripFull"
         }
       ]
     },

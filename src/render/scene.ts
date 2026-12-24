@@ -3,7 +3,7 @@ import { viewSize } from '../platform/web/view';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import type { Quality } from '../game/save';
-import { BackgroundBlur, PostFX } from './post';
+import { BackgroundBlur, PostFX, SHARP_LAYER } from './post';
 import { buildGarageScene } from './garage-scene';
 
 export interface RenderStats {
@@ -211,7 +211,8 @@ export class SceneRenderer {
     const mirror = new Reflector(new THREE.PlaneGeometry(22, 19), { textureWidth: 1024, textureHeight: 1024, color: 0x6f6f74, clipBias: 0.003 });
     mirror.rotation.x = -Math.PI / 2;
     mirror.position.set(0, -0.004, 1.5);
-    mirror.camera.layers.enableAll();
+    // Only the car is drawn into the mirror (the reflection you notice); the shop is not drawn twice.
+    mirror.camera.layers.set(SHARP_LAYER);
     g.add(mirror);
     this.shopMirror = mirror;
     this.applyShopQuality();

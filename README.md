@@ -80,7 +80,14 @@ set BLENDER="C:\Program Files\Blender Foundation\Blender 5.0\blender.exe"
 node tools/pack-car.mjs fortuner_1kd
 ```
 
-The first step cleans, splits wheels/lights/glass, decimates (race 110k / garage 200k triangles) and caps textures. The second renders QA images (before packing: Blender cannot read Meshopt files). The third applies Meshopt compression. Read `public/cars/<id>/report.json`: wheelbase, track, overhangs, unmapped materials, warnings. A car without `public/cars/<id>/race.glb` shows as a gray **PLACEHOLDER**.
+A model that already comes part-structured (named wheels, separate hood, bumpers, doors, side steps, like the Fortuner 1st gen in `assets-raw/fortuner_1kd/gen1/`) uses `tools/blender/import_structured.py` instead of `clean_car.py`: it keeps the pieces the garage shows or hides, joins the rest into one body, turns the car nose to +X, pulls the window glass into its own node, drops suspension, cameras and FX empties, and maps materials (its config is the `structured` block in `data/models.json`). Then pack as usual:
+
+```
+%BLENDER% -b --factory-startup -P tools/blender/import_structured.py -- --car fortuner_1kd
+node tools/pack-car.mjs fortuner_1kd
+```
+
+For downloaded models, the first step (`clean_car.py`) cleans, splits wheels/lights/glass, decimates (race 110k / garage 200k triangles) and caps textures. The second renders QA images (before packing: Blender cannot read Meshopt files). The third applies Meshopt compression. Read `public/cars/<id>/report.json`: wheelbase, track, overhangs, unmapped materials, warnings. A car without `public/cars/<id>/race.glb` shows as a gray **PLACEHOLDER**.
 
 ## Night environment (optional HDRI)
 

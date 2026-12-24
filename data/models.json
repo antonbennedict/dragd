@@ -2,41 +2,29 @@
   "_note": "Per-car model cleanup settings for tools/blender/clean_car.py. Source material names are mapped to the model contract: paint, glass, chrome, plastic, rubber, light, plus rim, interior, trim (extra names the runtime understands). Unmapped materials keep their name and render as-is. 'supports' lists the add-on visuals that were checked on this model and sit cleanly (no floating or clipping).",
   "cars": {
     "fortuner_1kd": {
-      "source": "assets-raw/fortuner_1kd/source/fortuner.glb",
-      "credit": "2013 Toyota Fortuner by Tyler_Dave (Sketchfab, CC Attribution)",
-      "creditUrl": "https://sketchfab.com/3d-models/none-36ce3020b059457fa0b20fd45e0db8ae",
-      "license": "CC BY 4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "assets-raw/fortuner_1kd/gen1/fortuner_lod0.glb",
+      "credit": "Toyota Fortuner 1st gen (pre-facelift) model, built for Drag Diesel in Blender",
       "flip": true,
       "raceTris": 110000,
       "garageTris": 200000,
       "materials": {
-        "carpaint.001": "paint",
-        "windows_glass.001": "glass",
-        "filmglass": "glass",
-        "Material_#15.001": "glass",
-        "headlight_glass.001": "light",
-        "Material_#1195.001": "light",
-        "red_glass.001": "light_red",
-        "orange_glass.001": "light_amber",
-        "signal_turning.001": "light_amber",
-        "chrome.001": "chrome",
-        "Material_#16.001": "chrome",
-        "mirror.001": "chrome",
-        "plate_cover_titanium.001": "chrome",
-        "black.001": "plastic",
-        "plasticblack.001": "plastic",
-        "preto_fosco__spec_.001": "plastic",
-        "black_metallic.001": "trim",
-        "Material_#28.001": "rubber",
-        "Material_#29.001": "rubber",
-        "Material_#1194.001": "rim",
-        "interior1.001": "interior",
-        "interior2.001": "interior",
-        "grey_interior.001": "interior",
-        "red.001": "glass",
-        "exhust.001": "exhaust",
-        "license_plate.001": "plate"
+        "GM_BodyPaint": "paint",
+        "GM_Glass": "glass",
+        "GM_HeadlightLens": "light",
+        "GM_TailLens": "light_red",
+        "GM_SignalLight": "light_amber",
+        "GM_WheelAlloy": "rim",
+        "GM_Tire_TIR": "rubber",
+        "GM_Exhaust": "exhaust",
+        "GM_Plate": "plate",
+        "GM_Chrome": "chrome",
+        "GM_Chrome_LGT": "chrome",
+        "GM_Chrome_CHS": "chrome",
+        "GM_Chrome_INT": "chrome",
+        "GM_Chrome_WHL": "chrome",
+        "GM_BlackPlastic": "plastic",
+        "GM_BlackPlastic_LGT": "plastic",
+        "GM_GrillePlastic": "plastic"
       },
       "paint": {
         "color": "#9ea3a8",
@@ -64,8 +52,52 @@
         "slicks",
         "forged",
         "tips",
-        "calipers"
-      ]
+        "calipers",
+        "strip"
+      ],
+      "previous": {
+        "source": "assets-raw/fortuner_1kd/source/fortuner.glb",
+        "credit": "2013 Toyota Fortuner by Tyler_Dave (Sketchfab, CC Attribution)",
+        "creditUrl": "https://sketchfab.com/3d-models/none-36ce3020b059457fa0b20fd45e0db8ae",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "pipeline": "import_structured",
+      "structured": {
+        "delete": [
+          "Axle_R",
+          "Suspension_F",
+          "CAM_",
+          "FX_TireSmoke",
+          "BrakeBackplate_",
+          "BrakeCaliper_"
+        ],
+        "exhaustFx": "FX_ExhaustSmoke",
+        "dropEmpties": [
+          "FORTUNER_ROOT",
+          "BODY_PIVOT"
+        ],
+        "turnZ": 90,
+        "wheels": {
+          "Wheel_FL": "wheel_fl",
+          "Wheel_FR": "wheel_fr",
+          "Wheel_RL": "wheel_rl",
+          "Wheel_RR": "wheel_rr"
+        },
+        "rename": {
+          "Headlights": "lights_f",
+          "Taillights": "lights_r"
+        },
+        "garageTexture": 2048,
+        "raceTexture": 1024,
+        "keepSeparate": [
+          "SideSteps",
+          "RoofRails",
+          "Exhaust",
+          "Spoiler",
+          "HoodScoop"
+        ]
+      }
     }
   }
 }

@@ -94,6 +94,8 @@ interface Fitment {
   addons: Partial<Record<Addon, THREE.Object3D>>;
   /** Hood area for the carbon hood: rear edge x, lowest y, half width (model space). */
   hood?: [number, number, number];
+  /** The model's own named pieces the build can show or hide (side steps, roof rails, stock tailpipe). */
+  parts: Record<string, THREE.Object3D>;
 }
 
 type Addon = 'fmic' | 'cage' | 'n2o' | 'n2oTwin' | 'wmTank' | 'tip3' | 'tip4';
@@ -232,10 +234,8 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
     const blur = new THREE.Mesh(new THREE.CircleGeometry(rimR * 1.04, 40), blurMat);
     blur.rotation.y = side > 0 ? 0 : Math.PI;
     still.add(blur);
-    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.05), caliperMat);
-    const a = i < 2 ? 0.75 : Math.PI - 0.75;
-    caliper.position.set(Math.cos(a) * rimR * 0.62, Math.sin(a) * rimR * 0.62, 0);
-    caliper.rotation.z = a - Math.PI / 2;
+    const caliper = new THREE.Mesh(caliperGeometry(rimR), caliperMat);
+    caliper.rotation.z = i < 2 ? 0.75 : Math.PI - 0.75;
     caliper.visible = false;
     still.add(caliper);
     // Brake rotor behind the spokes (the model's own disc came off with the suspension parts).
@@ -362,6 +362,13 @@ function makeRig(parts: RigParts, placeholder: boolean, driveFront: boolean, dri
       exhaustDir.copy(exit.dir);
       if (fit.addons.fmic) fit.addons.fmic.visible = s.has('fmic') && visuals.has('fmic');
       if (fit.addons.cage) fit.addons.cage.visible = s.has('cage') && visuals.has('cage');
+      // The model's own pieces follow the build: stripping the interior also strips the side steps,
+      // a full strip takes the roof rails off too, and a side or hood-stack exit drops the stock tailpipe.
+      const part = (name: string, on: boolean) => { const n = fit.parts[name]; if (n) n.visible = on; };
+      const stripped = s.has('strip') && (visuals.has('stripSteps') || visuals.has('stripFull'));
+      part('SideSteps', !stripped);
+      part('RoofRails', !(s.has('strip') && visuals.has('stripFull')));
+      part('Exhaust', want === 'rear');
     },
     dispose() {
       root.traverse((o) => {
@@ -426,7 +433,7 @@ export function buildBlockout(lengthM: number, wheelRadius: number, wheelbase: n
     [new THREE.Vector3(lengthM / 2 + 0.03, h, 0.65), new THREE.Vector3(lengthM / 2 + 0.03, h, -0.65)],
     [new THREE.Vector3(-lengthM / 2 - 0.03, h, 0.72), new THREE.Vector3(-lengthM / 2 - 0.03, h, -0.72)]);
   const fit: Fitment = {
-    paint: [mat], rims: [rim], glass: [], headLenses: [],
+    paint: [mat], rims: [rim], glass: [], headLenses: [], parts: {},
     exits: { rear: { tip: new THREE.Vector3(-lengthM / 2, 0.35, 0.6), dir: new THREE.Vector3(-1, 0, 0) } },
     addons: {},
   };
@@ -475,6 +482,17 @@ function exhaustFromGeometry(root: THREE.Object3D): THREE.Vector3 | null {
 }
 
 /** First hit of a ray against the car body (glass and lamps ignored). */
+/** Brake caliper: a 60-degree curved block over the rotor's outer edge, centred on angle 0, with rounded edges. */
+function caliperGeometry(rimR: number): THREE.BufferGeometry {
+  const r0 = rimR * 0.5, r1 = rimR * 0.8, half = (30 * Math.PI) / 180;
+  const sh = new THREE.Shape();
+  sh.absarc(0, 0, r1, -half, half, false);
+  sh.absarc(0, 0, r0, half, -half, true);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 12 });
+  g.translate(0, 0, -0.0225);
+  return g;
+}
+
 function castBody(meshes: THREE.Mesh[], from: THREE.Vector3, dir: THREE.Vector3): THREE.Intersection | null {
   const rc = new THREE.Raycaster(from, dir.clone().normalize(), 0, 20);
   const hits = rc.intersectObjects(meshes, false);
@@ -539,10 +557,27 @@ function buildFitment(inner: THREE.Group, solid: THREE.Mesh[], wheels: THREE.Obj
   }
 
   // Front-mount intercooler: a core just behind the lower bumper skin, seen through the lower opening.
-  const coreY = wr * 1.35;
+  // Scan the nose from low to high: the lower intake is where the ray goes past the paint into the grille.
+  const hasGrille = solid.some((o) => (Array.isArray(o.material) ? o.material : [o.material]).some((mm) => /grille/i.test(mm.name)));
+  let band: { y: number; x: number }[] = [];
+  let best: { y: number; x: number }[] = [];
+  for (let y = wr * 0.9; y <= wr * 1.6; y += 0.015) {
+    const h = castBody(solid, new THREE.Vector3(size.x, y, 0.15), new THREE.Vector3(-1, 0, 0));
+    // The intake is the grille mesh in the bumper (the model names it); fall back to any non-paint surface.
+    const m = h ? matName(h) : '';
+    if (h && (hasGrille ? /grille/i.test(m) : m !== 'paint' && !/light/.test(m))) band.push({ y, x: h.point.x });
+    else {
+      if (band.length > best.length) best = band;
+      band = [];
+    }
+  }
+  if (band.length > best.length) best = band;
+  const coreY = best.length >= 3 ? (best[0]!.y + best[best.length - 1]!.y) / 2 : wr * 1.35;
+  const coreH = best.length >= 3 ? Math.min(0.22, Math.max(0.12, best[best.length - 1]!.y - best[0]!.y + 0.04)) : 0.17;
+  const frontX = best.length >= 3 ? Math.min(...best.map((b) => b.x)) : null;
   const nose = castBody(solid, new THREE.Vector3(size.x, coreY, 0.3), new THREE.Vector3(-1, 0, 0));
   if (nose) {
-    const p = toInner(nose.point);
+    const p = toInner(frontX !== null ? new THREE.Vector3(frontX + 0.09, coreY, 0) : nose.point);
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 64;
@@ -554,7 +589,7 @@ function buildFitment(inner: THREE.Group, solid: THREE.Mesh[], wheels: THREE.Obj
     for (let y = 0; y < 64; y += 16) g2.fillRect(0, y, 256, 3);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.98), [
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.07, coreH, 0.98), [
       new THREE.MeshStandardMaterial({ map: tex, metalness: 0.7, roughness: 0.45 }),
       new THREE.MeshStandardMaterial({ color: 0x55585e, metalness: 0.7, roughness: 0.45 }),
       new THREE.MeshStandardMaterial({ color: 0x55585e, metalness: 0.7, roughness: 0.45 }),
@@ -595,8 +630,8 @@ function buildFitment(inner: THREE.Group, solid: THREE.Mesh[], wheels: THREE.Obj
     // Cargo area: nitrous bottle(s) and the water/methanol tank, seen through the rear glass.
     // Find the cargo floor by casting down from just under the roof, behind the second row.
     const cargoX = -size.x / 2 + 0.6;
-    const floorHit = castBody(solid, new THREE.Vector3(cargoX, hi.y - 0.25, 0.2), new THREE.Vector3(0, -1, 0));
-    const floorY = floorHit ? toInner(floorHit.point).y : wr * 2.2;
+    const floorHit = castBody(solid, new THREE.Vector3(cargoX, lo.y + 0.05, 0.2), new THREE.Vector3(0, -1, 0));
+    const floorY = Math.min(floorHit ? toInner(floorHit.point).y : wr * 2.2, hi.y - 0.85);
     const bottleMat = new THREE.MeshStandardMaterial({ color: 0x1f56c8, roughness: 0.3, metalness: 0.3 });
     const bottle = (z: number) => {
       const b = new THREE.Group();
@@ -698,7 +733,9 @@ export async function loadCarModel(url: string, driveFront: boolean, driveRear: 
     for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name === name) return true;
     return false;
   };
-  const fit: Fitment = { paint: [], rims: [], glass: [], headLenses: [], exits: {}, addons: {} };
+  const fit: Fitment = { paint: [], rims: [], glass: [], headLenses: [], exits: {}, addons: {}, parts: {} };
+  // Named pieces of a part-structured model that the build can show or hide.
+  for (const n of ['SideSteps', 'RoofRails', 'Exhaust', 'Spoiler', 'HoodScoop']) { const o = byName.get(n); if (o) fit.parts[n] = o; }
   const cache = new Map<string, THREE.Material>();
   const solid: THREE.Mesh[] = [];
   root.traverse((o) => {
