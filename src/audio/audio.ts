@@ -39,7 +39,7 @@ function noiseLayer(ctx: AudioContext, buf: AudioBuffer, type: BiquadFilterType,
   return { src, filter: f, gain: g };
 }
 
-class EngineVoice {
+export class EngineVoice {
   private readonly node: AudioWorkletNode;
   private readonly gain: GainNode;
   private readonly panner: StereoPannerNode;
