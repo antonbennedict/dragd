@@ -11,8 +11,8 @@ class DieselEngine extends AudioWorkletProcessor {
       { name: 'straightPipe', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'limiter', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       // Turbo size: bigger turbos whistle lower and louder.
-      { name: 'whistlePitch', defaultValue: 1, minValue: 0.4, maxValue: 2, automationRate: 'k-rate' },
-      { name: 'whistleVol', defaultValue: 1, minValue: 0, maxValue: 3, automationRate: 'k-rate' },
+      { name: 'whistlePitch', defaultValue: 1, minValue: 0.4, maxValue: 2.5, automationRate: 'k-rate' },
+      { name: 'whistleVol', defaultValue: 1, minValue: 0, maxValue: 8, automationRate: 'k-rate' },
     ];
   }
 
@@ -83,7 +83,8 @@ class DieselEngine extends AudioWorkletProcessor {
       this.whPhase += wf / sr;
       if (this.whPhase > 1) this.whPhase -= 1;
       const whistle = Math.sin(2 * Math.PI * this.whPhase) * 0.05 * wVol * turbo * turbo * (0.4 + 0.6 * load);
-      const s = Math.tanh((this.lp2 * 2.2 + clatter + whistle) * 1.6) * 0.6;
+      // The whistle is added after the exhaust saturation so a loud one stays a clean, pure tone.
+      const s = Math.tanh((this.lp2 * 2.2 + clatter) * 1.6) * 0.6 + whistle * 0.6;
       L[i] = s;
       R[i] = s;
     }

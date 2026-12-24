@@ -21,9 +21,11 @@ export interface CarSave {
   livery: Livery;
 }
 
+export type EngineSound = 'stock' | 'drag';
+
 export interface SaveData {
   version: 3;
-  settings: { shiftMode: ShiftMode; quality: Quality; devOverlay: boolean; carId: string; webgpu: boolean; freeParts: boolean; tutorialDone: boolean; /** The player chose the graphics level themselves; until then every launch starts on High. */ qualityPicked: boolean };
+  settings: { shiftMode: ShiftMode; quality: Quality; devOverlay: boolean; carId: string; webgpu: boolean; freeParts: boolean; tutorialDone: boolean; /** The player chose the graphics level themselves; until then every launch starts on High. */ qualityPicked: boolean; /** Player car's engine voice: stock, or the loud drag-turbo profile (big whistle, air rush, open pipe). */ engineSound: EngineSound };
   best: Record<string, Timeslip>;
   runs: number;
   lastExportAt: number;
@@ -41,7 +43,7 @@ const KEY = 'save';
 export function defaultSave(): SaveData {
   return {
     version: 3,
-    settings: { shiftMode: 'manual', quality: 'high', devOverlay: false, carId: CAREER.starterCar, webgpu: false, freeParts: false, tutorialDone: false, qualityPicked: false },
+    settings: { shiftMode: 'manual', quality: 'high', devOverlay: false, carId: CAREER.starterCar, webgpu: false, freeParts: false, tutorialDone: false, qualityPicked: false, engineSound: 'drag' },
     best: {},
     runs: 0,
     lastExportAt: Date.now(),

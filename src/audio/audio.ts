@@ -18,6 +18,8 @@ export interface EngineVoiceParams {
   nitrous?: boolean;
   /** What the exhaust, turbo and intake parts do to the sound. */
   sound?: { pipe: number; intake: number; turboPitch: number; turboVol: number };
+  /** Drag-turbo voice (player only): loud rising whistle, boost air rush, more open pipe. */
+  drag?: boolean;
 }
 
 /** Looping filtered-noise layer with its own gain (squeal, wind, nitrous hiss, crowd). */
@@ -48,6 +50,7 @@ class EngineVoice {
   private readonly wind: ReturnType<typeof noiseLayer>;
   private readonly hiss: ReturnType<typeof noiseLayer>;
   private readonly intake: ReturnType<typeof noiseLayer>;
+  private readonly rush: ReturnType<typeof noiseLayer>;
 
   constructor(private readonly ctx: AudioContext, dest: AudioNode, cylinders: number, noise: AudioBuffer) {
     this.node = new AudioWorkletNode(ctx, 'diesel-engine', { outputChannelCount: [2] });
@@ -67,6 +70,8 @@ class EngineVoice {
     this.wind = noiseLayer(ctx, noise, 'lowpass', 500, 0.7, this.panner);
     this.hiss = noiseLayer(ctx, noise, 'highpass', 3500, 0.7, this.panner);
     this.intake = noiseLayer(ctx, noise, 'bandpass', 650, 1.2, this.panner);
+    // Compressor air rush: the hiss that rises with boost in a big-turbo diesel.
+    this.rush = noiseLayer(ctx, noise, 'bandpass', 4500, 0.9, this.panner);
   }
 
   set(p: EngineVoiceParams, flutter: (vol: number, pan: number) => void) {
@@ -76,9 +81,15 @@ class EngineVoice {
     this.node.parameters.get('turbo')!.setTargetAtTime(p.turbo, t, 0.05);
     this.node.parameters.get('limiter')!.value = p.limiter ? 1 : 0;
     const snd = p.sound ?? { pipe: 0, intake: 0, turboPitch: 1, turboVol: 1 };
-    this.node.parameters.get('straightPipe')!.setTargetAtTime(snd.pipe, t, 0.1);
-    this.node.parameters.get('whistlePitch')!.setTargetAtTime(snd.turboPitch, t, 0.1);
-    this.node.parameters.get('whistleVol')!.setTargetAtTime(snd.turboVol, t, 0.1);
+    // Drag-turbo voice, tuned from a reference recording of a built 1KD on a strip: the whistle is the
+    // loudest thing while boost builds and sweeps about 2.4 kHz -> 11 kHz; an air rush rides on top.
+    const drag = !!p.drag && !!p.sound;
+    this.node.parameters.get('straightPipe')!.setTargetAtTime(Math.min(1, snd.pipe + (drag ? 0.5 : 0)), t, 0.1);
+    this.node.parameters.get('whistlePitch')!.setTargetAtTime(snd.turboPitch * (drag ? 1.35 : 1), t, 0.1);
+    this.node.parameters.get('whistleVol')!.setTargetAtTime(snd.turboVol * (drag ? 4 : 1), t, 0.1);
+    const tb = Math.max(0, p.turbo);
+    this.rush.filter.frequency.setTargetAtTime(3500 + 4500 * Math.min(1.2, tb), t, 0.08);
+    this.rush.gain.gain.setTargetAtTime(drag ? p.volume * 0.14 * Math.pow(Math.min(1.2, tb), 1.5) * (0.35 + 0.65 * p.load) : 0, t, 0.06);
     // Induction roar: louder with a big intake, opening up with rpm and load.
     this.intake.filter.frequency.setTargetAtTime(400 + p.rpm * 0.12, t, 0.05);
     this.intake.gain.gain.setTargetAtTime(p.volume * snd.intake * 0.22 * p.load * Math.min(1, p.rpm / 3500), t, 0.05);
@@ -104,12 +115,12 @@ class EngineVoice {
     const t = this.ctx.currentTime;
     this.gain.gain.setTargetAtTime(0, t, 0.1);
     this.whineGain.gain.setTargetAtTime(0, t, 0.1);
-    for (const l of [this.squeal, this.wind, this.hiss, this.intake]) l.gain.gain.setTargetAtTime(0, t, 0.1);
+    for (const l of [this.squeal, this.wind, this.hiss, this.intake, this.rush]) l.gain.gain.setTargetAtTime(0, t, 0.1);
     setTimeout(() => {
       try {
         this.node.disconnect();
         this.whine.stop();
-        for (const l of [this.squeal, this.wind, this.hiss, this.intake]) l.src.stop();
+        for (const l of [this.squeal, this.wind, this.hiss, this.intake, this.rush]) l.src.stop();
       } catch { /* already gone */ }
     }, 600);
   }

@@ -1,7 +1,7 @@
 import { CAREER } from '../sim/career';
 import type { CarSpec } from '../sim/types';
 import type { Timeslip } from '../sim/timing';
-import type { Quality, SaveData, ShiftMode } from '../game/save';
+import type { EngineSound, Quality, SaveData, ShiftMode } from '../game/save';
 import { fmt, h, ICON, ledCash, ledDash } from './dom';
 import modelsJson from '../../data/models.json';
 
@@ -134,6 +134,7 @@ function openSettings(save: SaveData, handlers: MenuHandlers) {
   const closeBtn = h('button.icon-btn', { 'aria-label': 'Close settings', html: ICON.close, onclick: () => close() });
   const sheet = h('div.sheet.carbon', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings' },
     h('div.sheethead', {}, h('h2', {}, 'Settings'), closeBtn),
+    row('Engine sound', 'Drag turbo: loud rising turbo whistle, boost rush and an open pipe, louder in races. Stock: factory voice.', seg(['drag', 'stock'], s.engineSound, (v) => handlers.onSettings({ engineSound: v as EngineSound }), ['Drag turbo', 'Stock'])),
     row('Shifting', 'Manual: you shift on the green mark. Auto: the gearbox does it.', seg<ShiftMode>(['manual', 'auto'], s.shiftMode, (v) => handlers.onSettings({ shiftMode: v }))),
     row('Graphics', 'Lower it if the frame rate drops. It also lowers itself after 3 slow seconds.', seg<Quality>(['low', 'medium', 'high'], s.quality, (v) => handlers.onSettings({ quality: v }))),
     row('Parts', 'Free is for testing builds: nothing costs cash.', seg(['normal', 'free'], s.freeParts ? 'free' : 'normal', (v) => handlers.onSettings({ freeParts: v === 'free' }), ['Cost cash', 'Free'])),

@@ -753,7 +753,9 @@ export class Game {
         turbo: s.turboSpeed,
         limiter: s.limiter,
         pan: i === 0 ? 0.1 : Math.max(-1, Math.min(1, rel / 25)),
-        volume: i === 0 ? 0.75 : Math.min(0.6, 3.5 / Math.max(3, dist)),
+        // The drag voice is the race's headline sound: the player's car sits higher in the mix.
+        volume: i === 0 ? (this.save.data.settings.engineSound === 'drag' ? 0.95 : 0.75) : Math.min(0.6, 3.5 / Math.max(3, dist)),
+        drag: i === 0 && this.save.data.settings.engineSound === 'drag',
         shaftHz: (s.wheelOmega * lane.vehicle.tune.finalDrive) / (2 * Math.PI),
         squeal: s.tireSmoke,
         wind: i === 0 ? s.v : 0,

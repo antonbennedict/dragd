@@ -346,6 +346,7 @@ export class GarageController {
     this.revRpm = rpm;
     this.audio.update([{
       rpm, load, turbo, limiter: rpm >= t.revLimitRpm, pan: 0, volume: 0.6, sound: this.stats().compiled.sound,
+      drag: this.save.data.settings.engineSound === 'drag',
     }]);
     return rpm;
   }
