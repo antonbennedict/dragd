@@ -1,0 +1,92 @@
+{
+  "car": "montero_4d56",
+  "input": "assets-raw/montero_4d56/gen2/montero_lod0.glb",
+  "credit": "Mitsubishi Montero Sport 2nd gen (2012 GLS V 4x2) model, built for Drag Diesel in Blender",
+  "warnings": [],
+  "pipeline": "import_structured",
+  "dropped": [
+    "Axle_R",
+    "BrakeBackplate_RL",
+    "BrakeBackplate_RR",
+    "BrakeCaliper_FL",
+    "BrakeCaliper_FR",
+    "BrakeCaliper_RL",
+    "BrakeCaliper_RR",
+    "CAM_Garage",
+    "CAM_Side",
+    "FX_TireSmoke_RL",
+    "FX_TireSmoke_RR",
+    "Suspension_F"
+  ],
+  "material_renames": {
+    "GM_BlackPlastic": "plastic",
+    "GM_BlackPlastic_LGT": "plastic",
+    "GM_BodyPaint": "paint",
+    "GM_Chrome": "chrome",
+    "GM_Chrome_CHS": "chrome",
+    "GM_Chrome_INT": "chrome",
+    "GM_Chrome_LGT": "chrome",
+    "GM_Chrome_WHL": "chrome",
+    "GM_Exhaust": "exhaust",
+    "GM_Glass": "glass",
+    "GM_HeadlightLens": "light",
+    "GM_Plate": "plate",
+    "GM_RailGrey": "plastic",
+    "GM_ReverseLens": "light",
+    "GM_SatinAlloy": "chrome",
+    "GM_SatinAlloy_LGT": "chrome",
+    "GM_SignalLens": "light_amber",
+    "GM_SignalLight": "light_amber",
+    "GM_TailLens": "light_red",
+    "GM_Tire_TIR": "rubber",
+    "GM_WheelAlloy": "rim"
+  },
+  "joined_into_body": 13,
+  "exhaust_tip": [
+    -2.316,
+    -0.46,
+    0.442
+  ],
+  "dimensions_m": [
+    4.709,
+    2.09,
+    1.845
+  ],
+  "triangles": 115068,
+  "wheel_centres": {
+    "wheel_fl": [
+      1.4,
+      0.76,
+      0.388
+    ],
+    "wheel_fr": [
+      1.4,
+      -0.76,
+      0.388
+    ],
+    "wheel_rl": [
+      -1.4,
+      0.758,
+      0.388
+    ],
+    "wheel_rr": [
+      -1.4,
+      -0.757,
+      0.388
+    ]
+  },
+  "nodes": [
+    "Exhaust",
+    "RoofRails",
+    "SideSteps",
+    "body",
+    "exhaust_tip",
+    "glass",
+    "lights_f",
+    "lights_r",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+  ]
+}

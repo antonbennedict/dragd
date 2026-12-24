@@ -1,0 +1,88 @@
+{
+  "car": "fortuner_1kd",
+  "input": "assets-raw/fortuner_1kd/gen1/fortuner_lod0.glb",
+  "credit": "Toyota Fortuner 1st gen (pre-facelift) model, built for Drag Diesel in Blender",
+  "warnings": [],
+  "pipeline": "import_structured",
+  "dropped": [
+    "Axle_R",
+    "BrakeBackplate_RL",
+    "BrakeBackplate_RR",
+    "BrakeCaliper_FL",
+    "BrakeCaliper_FR",
+    "CAM_Garage",
+    "CAM_Side",
+    "FX_TireSmoke_RL",
+    "FX_TireSmoke_RR",
+    "Suspension_F"
+  ],
+  "material_renames": {
+    "GM_BlackPlastic": "plastic",
+    "GM_BlackPlastic_LGT": "plastic",
+    "GM_BodyPaint": "paint",
+    "GM_Chrome": "chrome",
+    "GM_Chrome_CHS": "chrome",
+    "GM_Chrome_INT": "chrome",
+    "GM_Chrome_LGT": "chrome",
+    "GM_Chrome_WHL": "chrome",
+    "GM_Exhaust": "exhaust",
+    "GM_Glass": "glass",
+    "GM_GrillePlastic": "plastic",
+    "GM_HeadlightLens": "light",
+    "GM_Plate": "plate",
+    "GM_SignalLight": "light_amber",
+    "GM_TailLens": "light_red",
+    "GM_Tire_TIR": "rubber",
+    "GM_WheelAlloy": "rim"
+  },
+  "joined_into_body": 13,
+  "exhaust_tip": [
+    -2.338,
+    -0.465,
+    0.45
+  ],
+  "dimensions_m": [
+    4.722,
+    2.021,
+    1.848
+  ],
+  "triangles": 115406,
+  "wheel_centres": {
+    "wheel_fl": [
+      1.375,
+      0.77,
+      0.388
+    ],
+    "wheel_fr": [
+      1.375,
+      -0.77,
+      0.388
+    ],
+    "wheel_rl": [
+      -1.375,
+      0.77,
+      0.388
+    ],
+    "wheel_rr": [
+      -1.375,
+      -0.77,
+      0.388
+    ]
+  },
+  "nodes": [
+    "Exhaust",
+    "HoodScoop",
+    "RoofRails",
+    "SideSteps",
+    "Spoiler",
+    "body",
+    "exhaust_tip",
+    "glass",
+    "lights_f",
+    "lights_r",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+  ]
+}
