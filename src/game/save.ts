@@ -21,7 +21,7 @@ export interface CarSave {
   livery: Livery;
 }
 
-export type EngineSound = 'stock' | 'drag' | 'recording';
+export type EngineSound = 'stock' | 'drag';
 
 export interface SaveData {
   version: 3;
